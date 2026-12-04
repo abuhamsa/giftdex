@@ -17,7 +17,7 @@ vi.mock('impit', () => ({
 vi.mock('node:dns/promises', () => ({ default: { lookup } }));
 
 const { shopFetch } = await import('#lib/server/links/impersonate.ts');
-const { SsrfError } = await import('#lib/server/links/ssrf.ts');
+const { BlockedTargetError, SsrfError } = await import('#lib/server/links/ssrf.ts');
 
 function impitResponse(
 	status: number,
@@ -66,25 +66,26 @@ describe('shopFetch', () => {
 	});
 
 	it('retries timeouts, but never blocked addresses', async () => {
-		safeFetch.mockRejectedValueOnce(new Error('timeout'));
+		// safeFetch reports its own timeout as SsrfError
+		safeFetch.mockRejectedValueOnce(new SsrfError('timeout'));
 		impitFetch.mockResolvedValue(impitResponse(200));
 		expect((await shopFetch('https://c.example/')).status).toBe(200);
 
-		safeFetch.mockRejectedValueOnce(new SsrfError('blocked address'));
-		await expect(shopFetch('https://d.example/')).rejects.toBeInstanceOf(SsrfError);
+		safeFetch.mockRejectedValueOnce(new BlockedTargetError('blocked address'));
+		await expect(shopFetch('https://d.example/')).rejects.toBeInstanceOf(BlockedTargetError);
 		expect(impitFetch).toHaveBeenCalledTimes(1);
 	});
 
 	it('checks addresses and redirects before impit connects', async () => {
 		safeFetch.mockResolvedValue({ url: '', status: 403, contentType: '', body: Buffer.from('') });
 		lookup.mockResolvedValueOnce([{ address: '192.168.1.5', family: 4 }]);
-		await expect(shopFetch('https://e.example/')).rejects.toBeInstanceOf(SsrfError);
+		await expect(shopFetch('https://e.example/')).rejects.toBeInstanceOf(BlockedTargetError);
 		expect(impitFetch).not.toHaveBeenCalled();
 
 		impitFetch.mockResolvedValueOnce(
 			impitResponse(302, '', { location: 'http://127.0.0.1/admin' })
 		);
-		await expect(shopFetch('https://f.example/')).rejects.toBeInstanceOf(SsrfError);
+		await expect(shopFetch('https://f.example/')).rejects.toBeInstanceOf(BlockedTargetError);
 		expect(impitFetch).toHaveBeenCalledTimes(1);
 	});
 

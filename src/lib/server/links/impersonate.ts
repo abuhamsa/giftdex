@@ -8,6 +8,7 @@
 import dns from 'node:dns/promises';
 import { log } from '../log';
 import {
+	BlockedTargetError,
 	SsrfError,
 	checkUrl,
 	isBlockedAddress,
@@ -33,7 +34,7 @@ async function checkAddress(url: URL) {
 	const host = url.hostname.replace(/^\[|\]$/g, '');
 	const addresses = await dns.lookup(host, { all: true });
 	if (!addresses.length || addresses.some((a) => isBlockedAddress(a.address))) {
-		throw new SsrfError(`blocked address for ${host}`);
+		throw new BlockedTargetError(`blocked address for ${host}`);
 	}
 }
 
@@ -85,7 +86,8 @@ const refused = (status: number) => status === 403 || status === 429 || status >
 
 /**
  * Plain safeFetch first; if the shop refuses or does not answer, try again with a browser
- * fingerprint. Address checks (SsrfError) are never retried.
+ * fingerprint. Refused targets (BlockedTargetError: private address, bad URL) are never retried;
+ * timeouts are, as Akamai lets refused clients run into one.
  */
 export async function shopFetch(raw: string, opts: SafeFetchOptions = {}): Promise<SafeResponse> {
 	const host = checkUrl(raw).hostname;
@@ -95,11 +97,12 @@ export async function shopFetch(raw: string, opts: SafeFetchOptions = {}): Promi
 			const res = await safeFetch(raw, opts);
 			if (!refused(res.status)) return res;
 		} catch (err) {
-			if (err instanceof SsrfError) throw err;
+			if (err instanceof BlockedTargetError) throw err;
 		}
 	}
 	const res = await impersonatedFetch(raw, opts);
 	if (!res) throw new Error('shop refused the request');
+	log.info({ host, status: res.status }, 'fetched with browser fingerprint');
 	if (!refused(res.status)) stubborn.set(host, Date.now() + REMEMBER_MS);
 	return res;
 }

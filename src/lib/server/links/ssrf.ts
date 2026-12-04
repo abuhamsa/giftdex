@@ -53,6 +53,8 @@ export function isBlockedAddress(ip: string): boolean {
 }
 
 export class SsrfError extends Error {}
+/** The target itself is not allowed (address, host, protocol). Never retried another way. */
+export class BlockedTargetError extends SsrfError {}
 
 const safeLookup: net.LookupFunction = (hostname, options, callback) => {
 	dns.lookup(hostname, { all: true }, (err, addresses) => {
@@ -60,7 +62,7 @@ const safeLookup: net.LookupFunction = (hostname, options, callback) => {
 		const list = addresses;
 		const bad = list.find((a) => isBlockedAddress(a.address));
 		if (!list.length || bad) {
-			return callback(new SsrfError(`blocked address for ${hostname}`), '', 0);
+			return callback(new BlockedTargetError(`blocked address for ${hostname}`), '', 0);
 		}
 		const first = list[0];
 		if ((options as { all?: boolean }).all) {
@@ -88,19 +90,20 @@ export function checkUrl(raw: string): URL {
 	try {
 		url = new URL(raw);
 	} catch {
-		throw new SsrfError('invalid url');
+		throw new BlockedTargetError('invalid url');
 	}
-	if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new SsrfError('protocol');
-	if (url.username || url.password) throw new SsrfError('credentials');
+	if (url.protocol !== 'http:' && url.protocol !== 'https:')
+		throw new BlockedTargetError('protocol');
+	if (url.username || url.password) throw new BlockedTargetError('credentials');
 	const host = url.hostname.replace(/^\[|\]$/g, '');
-	if (net.isIP(host) && isBlockedAddress(host)) throw new SsrfError('blocked address');
+	if (net.isIP(host) && isBlockedAddress(host)) throw new BlockedTargetError('blocked address');
 	if (
 		host === 'localhost' ||
 		host.endsWith('.localhost') ||
 		host.endsWith('.local') ||
 		host.endsWith('.internal')
 	) {
-		throw new SsrfError('blocked host');
+		throw new BlockedTargetError('blocked host');
 	}
 	return url;
 }
