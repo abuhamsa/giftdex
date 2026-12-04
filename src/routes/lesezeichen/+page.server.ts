@@ -1,8 +1,5 @@
-import { config } from '#lib/server/config.ts';
-import { bookmarkletHref } from '#lib/bookmarklet.ts';
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ url }) => {
-	const origin = config().origin ?? url.origin;
-	return { href: bookmarkletHref(origin) };
-};
+// Old address of the setup page.
+export const load: PageServerLoad = () => redirect(301, '/einrichten');

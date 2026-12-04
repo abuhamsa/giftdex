@@ -6,13 +6,15 @@
 	import { OCCASION, dexNo, formatPrice, personColor } from '#lib/catalog.ts';
 	import { countdownLabel, formatBirthday, formatDate, nextBirthday } from '#lib/dates.ts';
 	import DexProgress from '#lib/components/DexProgress.svelte';
+	import EventsCard from '#lib/components/EventsCard.svelte';
 	import IdeaBrowser from '#lib/components/IdeaBrowser.svelte';
 	import IdeaThumb from '#lib/components/IdeaThumb.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import TypeBadge from '#lib/components/TypeBadge.svelte';
 	import { Pencil, Plus, Share2 } from '@lucide/svelte';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
+	const nextEvent = $derived(data.events.find((e) => e.next));
 	const p = $derived(data.person);
 	const color = $derived(personColor(p.color));
 	const bday = $derived(nextBirthday(p.birthday));
@@ -115,6 +117,9 @@
 				{#if p.birthday}
 					<span>🎂 {birthdayLine}</span>
 				{/if}
+				{#if nextEvent?.next}
+					<span>{nextEvent.label} {countdownLabel(nextEvent.next.days)}</span>
+				{/if}
 				<span title={data.members.map((m) => `${m.name} (${roleLabel[m.role]})`).join(', ')}>
 					🤝 {data.members.map((m) => m.name.split(' ')[0]).join(', ')}
 				</span>
@@ -191,6 +196,7 @@
 					</p>{/if}
 			</div>
 		{/each}
+		<EventsCard events={data.events} birthday={p.birthday} {canEdit} errors={form?.eventErrors} />
 		<div class="card p-5 sm:col-span-2">
 			<h3 class="mb-2 font-black">📏 Grössen</h3>
 			{#if sizes.length}

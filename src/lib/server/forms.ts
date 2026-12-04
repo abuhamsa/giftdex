@@ -1,8 +1,9 @@
 // Reads and checks form input. Returns either clean data or field errors (German, for display).
 import { AVATARS, CATEGORY, OCCASION, PERSON_COLORS } from '../catalog';
-import { parseBirthday } from '../dates';
+import { parseBirthday, todayIso } from '../dates';
 import { parsePrice } from '../price';
 import type { PersonSizes } from './db/schema';
+import type { EventInput } from './events';
 import type { IdeaInput } from './ideas';
 import { normalizeLink } from './links/tracking';
 import type { PersonInput } from './persons';
@@ -142,4 +143,29 @@ export function formValues(fd: FormData): Record<string, string | string[]> {
 		out[key] = all.length > 1 || key === 'interests' ? all : (all[0] ?? '');
 	}
 	return out;
+}
+
+/** An event of a person: occasion, optional name, date from <input type="date">, yearly or once. */
+export function parseEvent(fd: FormData, today = new Date()): Parsed<EventInput> {
+	const errors: Errors = {};
+	const occasion = str(fd, 'occasion', 30) ?? 'anytime';
+	const title = str(fd, 'title', 60);
+	const raw = str(fd, 'date', 10);
+	const yearly = fd.get('yearly') === 'on';
+	const m = raw ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw) : null;
+	const check = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
+	if (!m || !check || check.getUTCDate() !== Number(m[3])) {
+		errors.date = 'Bitte ein Datum wählen.';
+		return { ok: false, errors };
+	}
+	// Yearly dates keep only month and day (the year in the picker is just where it started).
+	const date = yearly ? `${m[2]}-${m[3]}` : raw!;
+	if (!yearly && raw! < todayIso(today)) {
+		errors.date = 'Das Datum liegt in der Vergangenheit.';
+		return { ok: false, errors };
+	}
+	return {
+		ok: true,
+		data: { occasion: occasion in OCCASION ? occasion : 'anytime', title, date, yearly }
+	};
 }

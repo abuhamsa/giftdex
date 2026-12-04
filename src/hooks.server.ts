@@ -4,6 +4,7 @@ import { identityFromHeaders, upsertUser } from '#lib/server/auth.ts';
 import { config } from '#lib/server/config.ts';
 import { cleanupImages } from '#lib/server/images.ts';
 import { log } from '#lib/server/log.ts';
+import { startReminderScheduler } from '#lib/server/reminders.ts';
 import { sqlite } from '#lib/server/db/index.ts';
 
 export const init: ServerInit = () => {
@@ -12,6 +13,7 @@ export const init: ServerInit = () => {
 	if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
 		cleanupImages();
 		setInterval(cleanupImages, 6 * 60 * 60 * 1000).unref();
+		startReminderScheduler();
 	}
 	log.info({ version: config().version }, 'giftdex started');
 };

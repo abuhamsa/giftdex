@@ -65,3 +65,34 @@ export function formatDate(iso: string | null | undefined): string {
 	const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
 	return m ? `${Number(m[3])}.${Number(m[2])}.${m[1]}` : '';
 }
+
+export interface NextDate {
+	/** days until then, 0 = today */
+	days: number;
+	/** the date of that occurrence, YYYY-MM-DD */
+	due: string;
+	/** yearly dates with a known year: how many years it will be (age, anniversary) */
+	years: number | null;
+}
+
+/**
+ * The next occurrence of a birthday or event date ("MM-DD" or "YYYY-MM-DD"). Yearly dates repeat;
+ * a one-off date needs the year and is null once it has passed.
+ */
+export function nextDate(
+	value: string | null | undefined,
+	yearly = true,
+	today = new Date()
+): NextDate | null {
+	const d = parseBirthday(value);
+	if (!d) return null;
+	if (yearly) {
+		const b = nextBirthday(value, today)!;
+		const at = new Date(today.getFullYear(), today.getMonth(), today.getDate() + b.days);
+		return { days: b.days, due: todayIso(at), years: b.turns };
+	}
+	if (!d.year) return null;
+	const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+	const days = Math.round((Date.UTC(d.year, d.month - 1, d.day) - start) / 86_400_000);
+	return days < 0 ? null : { days, due: value!, years: null };
+}

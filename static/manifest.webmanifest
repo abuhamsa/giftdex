@@ -1,14 +1,23 @@
 {
+	"id": "/",
 	"name": "GiftDex",
 	"short_name": "GiftDex",
 	"description": "Geschenkideen sammeln: für Familie und Freunde.",
+	"lang": "de-CH",
 	"start_url": "/",
+	"scope": "/",
 	"display": "standalone",
 	"background_color": "#fff9f2",
 	"theme_color": "#ef4b5f",
 	"icons": [
 		{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
 		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
-	]
+		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	],
+	"share_target": {
+		"action": "/add",
+		"method": "GET",
+		"params": { "title": "title", "text": "text", "url": "url" }
+	}
 }

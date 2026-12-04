@@ -21,7 +21,9 @@ export const users = sqliteTable(
 		name: text('name').notNull(),
 		email: text('email'),
 		createdAt: text('created_at').notNull().default(now),
-		lastSeenAt: text('last_seen_at').notNull().default(now)
+		lastSeenAt: text('last_seen_at').notNull().default(now),
+		/** reminders come this many days before a birthday or event */
+		remindDays: integer('remind_days').notNull().default(7)
 	},
 	(t) => [uniqueIndex('users_auth_uid').on(t.authUid)]
 );
@@ -164,6 +166,65 @@ export const images = sqliteTable('images', {
 	name: text('name').primaryKey(),
 	uploadedBy: integer('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
 	createdAt: text('created_at').notNull().default(now)
+});
+
+/** Dates of a person besides the birthday: anniversary, Christmas, graduation, ... */
+export const events = sqliteTable(
+	'events',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		personId: integer('person_id')
+			.notNull()
+			.references(() => persons.id, { onDelete: 'cascade' }),
+		/** key from OCCASIONS */
+		occasion: text('occasion').notNull().default('anytime'),
+		title: text('title'),
+		/** "MM-DD" or "YYYY-MM-DD" */
+		date: text('date').notNull(),
+		/** every year on that day, otherwise once */
+		yearly: integer('yearly', { mode: 'boolean' }).notNull().default(true),
+		createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: text('created_at').notNull().default(now)
+	},
+	(t) => [index('events_person').on(t.personId)]
+);
+
+/** Web push subscriptions: one per installed app (device) of a user. */
+export const pushSubscriptions = sqliteTable(
+	'push_subscriptions',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		endpoint: text('endpoint').notNull(),
+		p256dh: text('p256dh').notNull(),
+		auth: text('auth').notNull(),
+		createdAt: text('created_at').notNull().default(now)
+	},
+	(t) => [uniqueIndex('push_endpoint').on(t.endpoint), index('push_user').on(t.userId)]
+);
+
+/** Reminders already pushed, so each one goes out once per occurrence. */
+export const remindersSent = sqliteTable(
+	'reminders_sent',
+	{
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		/** "birthday:<person id>" or "event:<event id>" */
+		ref: text('ref').notNull(),
+		/** the date of the occurrence, YYYY-MM-DD */
+		due: text('due').notNull(),
+		sentAt: text('sent_at').notNull().default(now)
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.ref, t.due] })]
+);
+
+/** Server-generated values, e.g. the VAPID keys for web push. */
+export const settings = sqliteTable('settings', {
+	name: text('name').primaryKey(),
+	value: text('value').notNull()
 });
 
 export type User = typeof users.$inferSelect;

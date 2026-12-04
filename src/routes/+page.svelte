@@ -27,13 +27,6 @@
 		return list;
 	});
 
-	const upcoming = $derived(
-		data.persons
-			.map((p) => ({ p, b: nextBirthday(p.birthday) }))
-			.filter((x) => x.b && x.b.days <= 45)
-			.sort((a, b) => a.b!.days - b.b!.days)
-			.slice(0, 4)
-	);
 	const total = $derived(data.persons.reduce((n, p) => n + p.totalCount, 0));
 	const caught = $derived(data.persons.reduce((n, p) => n + p.giftedCount, 0));
 	const sharedCount = $derived(data.persons.filter((p) => p.role !== 'owner').length);
@@ -62,15 +55,26 @@
 		<a href="/p/new" class="ml-auto btn-primary"><Plus size={18} /> Person</a>
 	</div>
 
-	{#if upcoming.length}
-		<section class="mb-6 flex gap-3 overflow-x-auto pb-2" aria-label="Nächste Geburtstage">
-			{#each upcoming as { p, b } (p.id)}
+	{#if data.upcoming.length}
+		<section class="mb-6 flex gap-3 overflow-x-auto pb-2" aria-label="Demnächst">
+			{#each data.upcoming as u (u.ref + u.due)}
+				{@const soon = u.days <= data.remindDays}
 				<a
-					href="/p/{p.id}"
-					class="flex shrink-0 items-center gap-2 rounded-full bg-yellow-100 py-1.5 pr-4 pl-1.5 font-bold text-yellow-900 shadow-pop ring-1 ring-yellow-300 hover:bg-yellow-200 dark:bg-yellow-900/40 dark:text-yellow-100 dark:ring-yellow-700"
+					href="/p/{u.personId}"
+					class="flex shrink-0 items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5 font-bold shadow-pop ring-1 {soon
+						? 'bg-yellow-100 text-yellow-900 ring-yellow-300 hover:bg-yellow-200 dark:bg-yellow-900/40 dark:text-yellow-100 dark:ring-yellow-700'
+						: 'bg-white text-ink-700 ring-ink-200 hover:bg-ink-50 dark:bg-ink-800 dark:text-ink-200 dark:ring-ink-700'}"
+					title={soon ? 'Erinnerung: bald so weit' : undefined}
 				>
-					<PersonAvatar person={p} class="h-8 w-8 bg-white text-lg" />
-					<span class="text-sm">🎂 {p.name.split(' ')[0]} {countdownLabel(b!.days)}</span>
+					<PersonAvatar
+						person={{ name: u.personName, emoji: u.emoji, photo: u.photo }}
+						class="h-8 w-8 bg-white text-lg"
+					/>
+					<span class="text-sm">
+						{soon ? '🔔 ' : ''}{u.label.split(' ')[0]}
+						{u.personName.split(' ')[0]}
+						{countdownLabel(u.days)}
+					</span>
 				</a>
 			{/each}
 		</section>
