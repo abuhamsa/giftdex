@@ -164,3 +164,36 @@ describe('titleFromUrl', () => {
 		expect(titleFromUrl(url)).toBe(title);
 	});
 });
+
+describe('parsePreview, Amazon', () => {
+	it('reads title, picture and price from Amazon markup', () => {
+		const html = `<html><head><title>Amazon.de : LEGO</title></head><body>
+			<div id="corePriceDisplay_desktop_feature_div"><span class="a-price"><span class="a-offscreen">19,32CHF</span></span></div>
+			<span id="productTitle" class="a-size-large">   LEGO® Geniale Maschinen &amp; mehr   </span>
+			<img id="landingImage" data-old-hires="https://m.media-amazon.com/images/I/81RA2.jpg" src="https://m.media-amazon.com/images/I/small.jpg">
+			<script>{"priceAmount":19.32,"currencySymbol":"CHF"}</script></body></html>`;
+		expect(parsePreview(html, 'https://www.amazon.de/dp/3833237058')).toMatchObject({
+			title: 'LEGO® Geniale Maschinen & mehr',
+			priceCents: 1932,
+			currency: 'CHF',
+			site: 'amazon.de',
+			imageUrl: 'https://m.media-amazon.com/images/I/81RA2.jpg'
+		});
+	});
+});
+
+describe('decode', () => {
+	it('unpacks gzip, deflate and brotli, also unlabelled gzip', async () => {
+		const zlib = await import('node:zlib');
+		const { decode } = await import('#lib/server/links/ssrf.ts');
+		const html = Buffer.from('<title>Hallo</title>');
+		expect(decode(zlib.gzipSync(html), 'gzip', 1000).toString()).toBe('<title>Hallo</title>');
+		expect(decode(zlib.deflateSync(html), 'deflate', 1000).toString()).toBe('<title>Hallo</title>');
+		expect(decode(zlib.brotliCompressSync(html), 'br', 1000).toString()).toBe(
+			'<title>Hallo</title>'
+		);
+		expect(decode(zlib.gzipSync(html), undefined, 1000).toString()).toBe('<title>Hallo</title>');
+		expect(decode(html, undefined, 1000)).toEqual(html);
+		expect(() => decode(zlib.gzipSync(Buffer.alloc(100_000)), 'gzip', 1000)).toThrow(RangeError);
+	});
+});

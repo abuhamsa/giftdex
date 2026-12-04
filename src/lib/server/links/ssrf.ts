@@ -5,6 +5,7 @@ import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
+import zlib from 'node:zlib';
 
 const blocked = new net.BlockList();
 for (const [addr, prefix] of [
@@ -126,6 +127,26 @@ export async function safeFetch(raw: string, opts: SafeFetchOptions = {}): Promi
 	throw new SsrfError('too many redirects');
 }
 
+/**
+ * Unpacks compressed responses. Some shops (Amazon) compress even when not asked to. The output
+ * is limited too, so a small compressed body cannot blow up memory.
+ */
+export function decode(body: Buffer, encoding: string | undefined, maxBytes: number): Buffer {
+	const opts = { maxOutputLength: maxBytes * 4 };
+	switch ((encoding ?? '').trim().toLowerCase()) {
+		case 'gzip':
+		case 'x-gzip':
+			return zlib.gunzipSync(body, opts);
+		case 'deflate':
+			return zlib.inflateSync(body, opts);
+		case 'br':
+			return zlib.brotliDecompressSync(body, opts);
+		default:
+			// Unlabelled gzip (magic bytes 1f 8b) also happens.
+			return body[0] === 0x1f && body[1] === 0x8b ? zlib.gunzipSync(body, opts) : body;
+	}
+}
+
 function requestOnce(url: URL, timeoutMs: number, maxBytes: number, accept?: string) {
 	return new Promise<{ status: number; location?: string; contentType: string; body: Buffer }>(
 		(resolve, reject) => {
@@ -139,7 +160,8 @@ function requestOnce(url: URL, timeoutMs: number, maxBytes: number, accept?: str
 					headers: {
 						'User-Agent': 'Mozilla/5.0 (compatible; GiftDexLinkPreview/1.0)',
 						Accept: accept ?? 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
-						'Accept-Language': 'de-CH,de;q=0.9,en;q=0.5'
+						'Accept-Language': 'de-CH,de;q=0.9,en;q=0.5',
+						'Accept-Encoding': 'gzip, deflate, br'
 					}
 				},
 				(res) => {
@@ -160,7 +182,14 @@ function requestOnce(url: URL, timeoutMs: number, maxBytes: number, accept?: str
 						}
 						chunks.push(c);
 					});
-					res.on('end', () => resolve({ status, contentType, body: Buffer.concat(chunks) }));
+					res.on('end', () => {
+						try {
+							const body = decode(Buffer.concat(chunks), res.headers['content-encoding'], maxBytes);
+							resolve({ status, contentType, body });
+						} catch (e) {
+							reject(e instanceof RangeError ? new SsrfError('too large') : (e as Error));
+						}
+					});
 					res.on('error', reject);
 				}
 			);
