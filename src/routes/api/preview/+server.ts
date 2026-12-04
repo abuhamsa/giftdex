@@ -15,5 +15,5 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (times.length >= 20) error(429, 'Zu viele Anfragen, bitte kurz warten');
 	recent.set(locals.user.id, [...times, now]);
 	const preview = await fetchPreview(url, locals.user.id);
-	return json(preview ? { url, ...preview } : null);
+	return json({ url, ...preview });
 };

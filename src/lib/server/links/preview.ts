@@ -1,6 +1,7 @@
 // Link preview: title, image and price from the shop page, server side only (OpenGraph, product
 // meta tags and JSON-LD "Product"). The image is downloaded and stored, so the browser never loads
 // anything from third parties.
+import { titleFromUrl } from '../../links';
 import { parsePrice } from '../../price';
 import { log } from '../log';
 import { storeImage } from '../images';
@@ -13,6 +14,8 @@ export interface LinkPreview {
 	currency?: string;
 	site: string;
 	image?: string;
+	/** the shop did not answer or refused automatic requests; title is guessed from the URL */
+	blocked?: boolean;
 }
 
 export interface ParsedPreview extends Omit<LinkPreview, 'image'> {
@@ -128,25 +131,38 @@ export function parsePreview(html: string, pageUrl: string): ParsedPreview {
 	};
 }
 
-export async function fetchPreview(url: string, uid: number): Promise<LinkPreview | null> {
+function fallback(url: string): LinkPreview {
+	return {
+		site: new URL(url).hostname.replace(/^www\./, ''),
+		title: titleFromUrl(url) ?? undefined,
+		blocked: true
+	};
+}
+
+export async function fetchPreview(url: string, uid: number): Promise<LinkPreview> {
+	let page;
 	try {
-		const page = await safeFetch(url, { maxBytes: 3 * 1024 * 1024, timeoutMs: 8000 });
-		if (page.status !== 200 || !/html/i.test(page.contentType)) {
-			return { site: new URL(page.url).hostname.replace(/^www\./, '') };
-		}
-		const { imageUrl, ...preview } = parsePreview(page.body.toString('utf8'), page.url);
-		const result: LinkPreview = preview;
-		if (imageUrl) {
-			try {
-				const img = await safeFetch(imageUrl, { accept: 'image/*', maxBytes: 5 * 1024 * 1024 });
-				if (img.status === 200) result.image = await storeImage(img.body, uid);
-			} catch {
-				// a preview without image is fine
-			}
-		}
-		return result;
+		page = await safeFetch(url, { maxBytes: 3 * 1024 * 1024, timeoutMs: 6000 });
 	} catch (err) {
 		log.info({ err: (err as Error).message }, 'link preview failed');
-		return null;
+		return fallback(url);
 	}
+	if (page.status !== 200 || !/html/i.test(page.contentType)) {
+		log.info({ status: page.status }, 'link preview refused');
+		return fallback(url);
+	}
+	const { imageUrl, ...preview } = parsePreview(page.body.toString('utf8'), page.url);
+	const result: LinkPreview = {
+		...preview,
+		title: preview.title ?? titleFromUrl(url) ?? undefined
+	};
+	if (imageUrl) {
+		try {
+			const img = await safeFetch(imageUrl, { accept: 'image/*', maxBytes: 5 * 1024 * 1024 });
+			if (img.status === 200) result.image = await storeImage(img.body, uid);
+		} catch {
+			// a preview without image is fine
+		}
+	}
+	return result;
 }

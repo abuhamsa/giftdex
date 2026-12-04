@@ -4,6 +4,7 @@ import { parseIdea, parsePerson } from '#lib/server/forms.ts';
 import { parsePreview } from '#lib/server/links/preview.ts';
 import { ftsQuery } from '#lib/server/search.ts';
 import { nextBirthday } from '#lib/dates.ts';
+import { titleFromUrl } from '#lib/links.ts';
 import { parsePrice } from '#lib/price.ts';
 
 describe('parsePrice', () => {
@@ -135,5 +136,31 @@ describe('decodeHeader, double encoded', () => {
 		const twice = String.fromCharCode(...new TextEncoder().encode(once));
 		expect(decodeHeader(twice)).toBe('Jörg');
 		expect(decodeHeader('Zoë')).toBe('Zoë'); // real Latin-1 stays
+	});
+});
+
+describe('titleFromUrl', () => {
+	it.each([
+		[
+			'https://www.digitec.ch/de/s1/product/luckfox-picokvm-lite-kvm-switch-68669801',
+			'Luckfox Picokvm Lite Kvm Switch'
+		],
+		[
+			'https://www.galaxus.ch/de/s1/product/lego-classic-steinebox-11717-lego-12345678',
+			'Lego Classic Steinebox 11717 Lego'
+		],
+		[
+			'https://www.amazon.de/Kuschel-Drache-Plüschtier-grün/dp/B0ABCDEF12/ref=sr_1_1',
+			'Kuschel Drache Plüschtier Grün'
+		],
+		['https://www.brack.ch/tchibo-tasse-mit-eulen-1234567', 'Tchibo Tasse Mit Eulen'],
+		[
+			'https://www.exlibris.ch/de/buecher-buch/deutschsprachige-buecher/stieg-larsson/verblendung/id/9783453438200/',
+			'Stieg Larsson'
+		], // a guess, editable,
+		['https://shop.ch/p/12345', null],
+		['kein link', null]
+	])('%s', (url, title) => {
+		expect(titleFromUrl(url)).toBe(title);
 	});
 });

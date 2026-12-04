@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { untrack } from 'svelte';
 	import { CATEGORIES, OCCASIONS, formatPrice } from '#lib/catalog.ts';
+	import { titleFromUrl } from '#lib/links.ts';
 	import { centsToInput } from '#lib/price.ts';
 	import type { IdeaView } from '#lib/server/ideas.ts';
 	import IdeaThumb from './IdeaThumb.svelte';
@@ -42,6 +43,9 @@
 	let saving = $state(false);
 	let notice = $state('');
 	let lastFetched = '';
+	/** title was guessed from the URL, so the shop's real title may replace it */
+	let titleGuessed = false;
+	let dragging = $state(false);
 
 	interface PreviewResponse {
 		url?: string;
@@ -50,6 +54,8 @@
 		priceCents?: number;
 		currency?: string;
 		image?: string;
+		site?: string;
+		blocked?: boolean;
 	}
 	interface UploadResponse {
 		image?: string;
@@ -60,8 +66,14 @@
 		const target = url.trim();
 		if (!target || target === lastFetched) return;
 		lastFetched = target;
-		loading = true;
 		notice = '';
+		// Fill in a title from the link right away; the shop's own title replaces it if it comes.
+		const guess = titleFromUrl(/^https?:\/\//i.test(target) ? target : `https://${target}`);
+		if (guess && (!title || titleGuessed)) {
+			title = guess;
+			titleGuessed = true;
+		}
+		loading = true;
 		try {
 			const res = await fetch('/api/preview', {
 				method: 'POST',
@@ -70,13 +82,18 @@
 			});
 			const data = res.ok ? ((await res.json()) as PreviewResponse | null) : null;
 			if (!data) {
-				notice = 'Zu diesem Link habe ich nichts gefunden: trag die Infos einfach selbst ein.';
+				notice = 'Das ist kein gültiger Link.';
+				return;
+			}
+			if (data.url) url = lastFetched = data.url;
+			if (data.blocked) {
+				notice = `${data.site ?? 'Der Shop'} lässt keine automatischen Abrufe zu${title ? ': Titel aus dem Link übernommen' : ''}. Preis selbst eintragen, Bild im Shop kopieren und hier mit Strg+V einfügen.`;
 				return;
 			}
 			const filled: string[] = [];
-			if (data.url) url = data.url;
-			if (data.title && !title) {
+			if (data.title && (!title || titleGuessed)) {
 				title = data.title;
+				titleGuessed = false;
 				filled.push('Titel');
 			}
 			if (data.priceCents != null && !price) {
@@ -98,10 +115,7 @@
 		}
 	}
 
-	async function upload(e: Event) {
-		const input = e.currentTarget as HTMLInputElement;
-		const file = input.files?.[0];
-		if (!file) return;
+	async function uploadFile(file: File) {
 		uploading = true;
 		notice = '';
 		try {
@@ -113,14 +127,37 @@
 			else notice = data?.message ?? 'Das Bild konnte nicht gespeichert werden.';
 		} finally {
 			uploading = false;
-			input.value = '';
 		}
+	}
+
+	/** Ctrl+V anywhere in the form: a copied picture becomes the idea's image. */
+	function onPaste(e: ClipboardEvent) {
+		const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
+		if (!file) return;
+		e.preventDefault();
+		void uploadFile(file);
+	}
+
+	function onDrop(e: DragEvent) {
+		dragging = false;
+		const file = [...(e.dataTransfer?.files ?? [])].find((f) => f.type.startsWith('image/'));
+		if (!file) return;
+		e.preventDefault();
+		void uploadFile(file);
+	}
+
+	async function upload(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (file) await uploadFile(file);
+		input.value = '';
 	}
 </script>
 
 <form
 	method="POST"
 	{action}
+	onpaste={onPaste}
 	class="grid gap-6 lg:grid-cols-[1fr_18rem]"
 	use:enhance={() => {
 		saving = true;
@@ -177,6 +214,7 @@
 					required
 					maxlength="200"
 					bind:value={title}
+					oninput={() => (titleGuessed = false)}
 					autocomplete="off"
 				/>
 				{#if errors.title}<p class="field-error">{errors.title}</p>{/if}
@@ -243,7 +281,17 @@
 	</div>
 
 	<aside class="space-y-3">
-		<div class="overflow-hidden card p-3">
+		<div
+			class="overflow-hidden card p-3 transition {dragging ? 'ring-4 ring-lens' : ''}"
+			role="group"
+			aria-label="Bild"
+			ondragover={(e) => {
+				e.preventDefault();
+				dragging = true;
+			}}
+			ondragleave={() => (dragging = false)}
+			ondrop={onDrop}
+		>
 			<IdeaThumb image={image || null} cat={category} size="lg" />
 			<input type="hidden" name="image" value={image} />
 			<div class="mt-3 flex gap-2">
@@ -266,7 +314,8 @@
 				{/if}
 			</div>
 			{#if !image}<p class="mt-2 text-center text-xs text-ink-400">
-					Ohne Bild zeigt GiftDex das Kategorie-Icon.
+					Bild hierher ziehen oder kopiertes Bild mit Strg+V einfügen. Ohne Bild zeigt GiftDex das
+					Kategorie-Icon.
 				</p>{/if}
 		</div>
 		<button class="btn-primary w-full text-base" disabled={saving || uploading}>
