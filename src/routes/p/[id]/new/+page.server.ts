@@ -4,12 +4,13 @@ import { guarded, idParam } from '#lib/server/http.ts';
 import { createIdea } from '#lib/server/ideas.ts';
 import { mayAttach } from '#lib/server/images.ts';
 import { getPerson } from '#lib/server/persons.ts';
+import { readPrefill } from '#lib/server/prefill.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params, locals }) => {
+export const load: PageServerLoad = ({ params, locals, url }) => {
 	const person = getPerson(locals.user.id, idParam(params.id));
 	if (!person) error(404, 'Nicht gefunden');
-	return { person };
+	return { person, prefill: readPrefill(url.searchParams) };
 };
 
 export const actions: Actions = {

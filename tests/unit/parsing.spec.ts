@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeHeader } from '#lib/server/auth.ts';
 import { parseIdea, parsePerson } from '#lib/server/forms.ts';
 import { parsePreview } from '#lib/server/links/preview.ts';
+import { prefillQuery, readPrefill } from '#lib/server/prefill.ts';
 import { ftsQuery } from '#lib/server/search.ts';
 import { nextBirthday } from '#lib/dates.ts';
 import { titleFromUrl } from '#lib/links.ts';
@@ -195,5 +196,43 @@ describe('decode', () => {
 		expect(decode(zlib.gzipSync(html), undefined, 1000).toString()).toBe('<title>Hallo</title>');
 		expect(decode(html, undefined, 1000)).toEqual(html);
 		expect(() => decode(zlib.gzipSync(Buffer.alloc(100_000)), 'gzip', 1000)).toThrow(RangeError);
+	});
+});
+
+describe('readPrefill', () => {
+	it('takes what the bookmarklet sends', () => {
+		const p = readPrefill(
+			new URLSearchParams({
+				url: 'https://www.amazon.de/dp/3833237058?tag=abc-21&utm_source=x',
+				title: '  LEGO   Maschinen ',
+				price: '19,32CHF',
+				currency: 'chf',
+				image: 'https://m.media-amazon.com/images/I/81RA2.jpg'
+			})
+		);
+		expect(p).toEqual({
+			url: 'https://www.amazon.de/dp/3833237058',
+			title: 'LEGO Maschinen',
+			priceCents: 1932,
+			currency: 'CHF',
+			imageUrl: 'https://m.media-amazon.com/images/I/81RA2.jpg'
+		});
+		expect(readPrefill(new URLSearchParams(prefillQuery(p!)))).toEqual(p);
+	});
+
+	it('finds the link in shared text and drops unsafe pictures', () => {
+		const p = readPrefill(
+			new URLSearchParams({
+				text: 'Schau mal: https://www.galaxus.ch/de/s1/product/x-123',
+				title: 'https://www.galaxus.ch/de/s1/product/x-123',
+				image: 'javascript:alert(1)'
+			})
+		);
+		expect(p).toMatchObject({
+			url: 'https://www.galaxus.ch/de/s1/product/x-123',
+			title: null,
+			imageUrl: null
+		});
+		expect(readPrefill(new URLSearchParams())).toBeNull();
 	});
 });

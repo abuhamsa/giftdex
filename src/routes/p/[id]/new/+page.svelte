@@ -11,6 +11,7 @@
 <IdeaForm
 	values={form?.values}
 	errors={form?.errors}
+	prefill={data.prefill}
 	submitLabel="Idee speichern"
 	cancelHref="/p/{data.person.id}"
 />
