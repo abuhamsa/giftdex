@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PersonAvatar from '#lib/components/PersonAvatar.svelte';
 	import type { PageProps } from './$types';
 	import { page } from '$app/state';
 	import { setQuery } from '#lib/url.ts';
@@ -68,9 +69,7 @@
 					href="/p/{p.id}"
 					class="flex shrink-0 items-center gap-2 rounded-full bg-yellow-100 py-1.5 pr-4 pl-1.5 font-bold text-yellow-900 shadow-pop ring-1 ring-yellow-300 hover:bg-yellow-200 dark:bg-yellow-900/40 dark:text-yellow-100 dark:ring-yellow-700"
 				>
-					<span class="grid h-8 w-8 place-items-center rounded-full bg-white text-lg">
-						{p.emoji}
-					</span>
+					<PersonAvatar person={p} class="h-8 w-8 bg-white text-lg" />
 					<span class="text-sm">🎂 {p.name.split(' ')[0]} {countdownLabel(b!.days)}</span>
 				</a>
 			{/each}

@@ -31,7 +31,8 @@ test('collect, share, rate, reserve, gift and search', async ({ browser }) => {
 	// empty dex
 	await jana.goto('/');
 	await expect(jana.getByRole('heading', { name: 'Willkommen im GiftDex!' })).toBeVisible();
-	await expect(jana.getByText('👋 Jana')).toBeVisible();
+	// the greeting exists twice (phone: top row, larger screens: next to the menu), one is shown
+	await expect(jana.getByText('👋 Jana').filter({ visible: true })).toHaveCount(1);
 	await shot(jana, '01-empty');
 
 	// new person

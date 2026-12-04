@@ -2,7 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/access.ts';
 import { formValues, parsePerson } from '#lib/server/forms.ts';
 import { guarded, idParam } from '#lib/server/http.ts';
-import { deleteImage } from '#lib/server/images.ts';
+import { deleteImage, mayAttach } from '#lib/server/images.ts';
 import { deletePerson, getPerson, updatePerson } from '#lib/server/persons.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -19,7 +19,13 @@ export const actions: Actions = {
 		const fd = await request.formData();
 		const parsed = parsePerson(fd);
 		if (!parsed.ok) return fail(400, { errors: parsed.errors, values: formValues(fd) });
-		guarded(() => updatePerson(locals.user.id, id, parsed.data));
+		const current = getPerson(locals.user.id, id);
+		if (!current) error(404, 'Nicht gefunden');
+		if (!mayAttach(locals.user.id, parsed.data.photo, current.photo)) {
+			parsed.data.photo = current.photo;
+		}
+		const replaced = guarded(() => updatePerson(locals.user.id, id, parsed.data));
+		deleteImage(replaced);
 		redirect(303, `/p/${id}`);
 	},
 	delete: ({ params, locals }) => {

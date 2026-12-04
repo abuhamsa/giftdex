@@ -7,7 +7,10 @@ export interface PersonSummary {
 	id: number;
 	name: string;
 	nickname: string | null;
+	/** '' = no avatar */
 	emoji: string;
+	/** uploaded picture, wins over the emoji */
+	photo: string | null;
 	color: string;
 	birthday: string | null;
 	interests: string[];
@@ -41,6 +44,7 @@ export interface PersonInput {
 	name: string;
 	nickname: string | null;
 	emoji: string;
+	photo: string | null;
 	color: string;
 	birthday: string | null;
 	interests: string[];
@@ -52,7 +56,7 @@ export interface PersonInput {
 }
 
 const SUMMARY_COLUMNS = `
-	p.id, p.name, p.nickname, p.emoji, p.color, p.birthday, p.interests,
+	p.id, p.name, p.nickname, p.emoji, p.photo, p.color, p.birthday, p.interests,
 	${ROLE} AS role,
 	o.name AS ownerName,
 	(SELECT COUNT(*) FROM person_shares s2 WHERE s2.person_id = p.id) AS shareCount,
@@ -111,6 +115,7 @@ function normalize(input: PersonInput) {
 		name: input.name,
 		nickname: input.nickname,
 		emoji: input.emoji,
+		photo: input.photo,
 		color: input.color in PERSON_COLORS ? input.color : 'pink',
 		birthday: input.birthday,
 		interests: JSON.stringify([...new Set(input.interests.filter((k) => k in CATEGORY))]),
@@ -125,26 +130,32 @@ function normalize(input: PersonInput) {
 export function createPerson(uid: number, input: PersonInput): number {
 	const row = sqlite()
 		.prepare(
-			`INSERT INTO persons (owner_id, name, nickname, emoji, color, birthday, interests, sizes,
+			`INSERT INTO persons (owner_id, name, nickname, emoji, photo, color, birthday, interests, sizes,
 			   likes, dislikes, has_already, notes)
-			 VALUES (@uid, @name, @nickname, @emoji, @color, @birthday, @interests, @sizes,
+			 VALUES (@uid, @name, @nickname, @emoji, @photo, @color, @birthday, @interests, @sizes,
 			   @likes, @dislikes, @hasAlready, @notes) RETURNING id`
 		)
 		.get({ uid, ...normalize(input) }) as { id: number };
 	return row.id;
 }
 
-export function updatePerson(uid: number, id: number, input: PersonInput): void {
+/** Returns the picture that was replaced, so the caller can delete it. */
+export function updatePerson(uid: number, id: number, input: PersonInput): string | null {
 	requireRole(personRole(uid, id), 'edit');
+	const old = sqlite().prepare('SELECT photo FROM persons WHERE id = ?').get(id) as {
+		photo: string | null;
+	};
 	sqlite()
 		.prepare(
-			`UPDATE persons SET name = @name, nickname = @nickname, emoji = @emoji, color = @color,
+			`UPDATE persons SET name = @name, nickname = @nickname, emoji = @emoji, photo = @photo,
+			   color = @color,
 			   birthday = @birthday, interests = @interests, sizes = @sizes, likes = @likes,
 			   dislikes = @dislikes, has_already = @hasAlready, notes = @notes,
 			   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 			 WHERE id = @id`
 		)
 		.run({ id, ...normalize(input) });
+	return old.photo && old.photo !== input.photo ? old.photo : null;
 }
 
 export function deletePerson(uid: number, id: number): string[] {
@@ -153,8 +164,11 @@ export function deletePerson(uid: number, id: number): string[] {
 	const images = db
 		.prepare('SELECT image FROM ideas WHERE person_id = ? AND image IS NOT NULL')
 		.all(id) as { image: string }[];
+	const photo = db.prepare('SELECT photo FROM persons WHERE id = ?').get(id) as {
+		photo: string | null;
+	};
 	db.prepare('DELETE FROM persons WHERE id = ?').run(id);
-	return images.map((r) => r.image);
+	return [...images.map((r) => r.image), ...(photo.photo ? [photo.photo] : [])];
 }
 
 // --- sharing -------------------------------------------------------------------------------

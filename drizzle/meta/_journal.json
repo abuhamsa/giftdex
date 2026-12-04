@@ -15,6 +15,13 @@
       "when": 1796412080819,
       "tag": "0001_search",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796421446834,
+      "tag": "0002_person_photo",
+      "breakpoints": true
     }
   ]
 }

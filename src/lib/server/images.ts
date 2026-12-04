@@ -69,7 +69,8 @@ export function isImageName(name: string | null | undefined): name is string {
 	return !!name && NAME.test(name);
 }
 
-/** The file path if the user may see the image: own upload, or used by an idea they can see. */
+/** The file path if the user may see the image: own upload, or used by an idea or as the picture of
+ * a person they can see. */
 export function imageFileFor(uid: number, name: string): string | null {
 	if (!isImageName(name)) return null;
 	const allowed = sqlite()
@@ -77,6 +78,8 @@ export function imageFileFor(uid: number, name: string): string | null {
 			`SELECT 1 FROM images WHERE name = @name AND uploaded_by = @uid
 			 UNION ALL
 			 SELECT 1 FROM ideas i JOIN persons p ON p.id = i.person_id WHERE i.image = @name AND ${CAN_SEE}
+			 UNION ALL
+			 SELECT 1 FROM persons p WHERE p.photo = @name AND ${CAN_SEE}
 			 LIMIT 1`
 		)
 		.get({ uid, name });
@@ -99,21 +102,24 @@ export function mayAttach(
 		.get(name, uid);
 }
 
-/** Deletes an image file, unless an idea still uses it. */
+const IN_USE = `EXISTS (SELECT 1 FROM ideas WHERE ideas.image = images.name)
+	OR EXISTS (SELECT 1 FROM persons WHERE persons.photo = images.name)`;
+
+/** Deletes an image file, unless an idea or a person still uses it. */
 export function deleteImage(name: string | null | undefined): void {
 	if (!isImageName(name)) return;
-	if (sqlite().prepare('SELECT 1 FROM ideas WHERE image = ?').get(name)) return;
+	if (sqlite().prepare(`SELECT 1 FROM images WHERE name = ? AND (${IN_USE})`).get(name)) return;
 	sqlite().prepare('DELETE FROM images WHERE name = ?').run(name);
 	fs.rmSync(path.join(config().imagesDir, name), { force: true });
 }
 
-/** Removes images no idea uses that are older than a day (abandoned forms, replaced pictures). */
+/** Removes unused images older than a day (abandoned forms, replaced pictures). */
 export function cleanupImages(): number {
 	const rows = sqlite()
 		.prepare(
 			`SELECT name FROM images
 			 WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day')
-			   AND NOT EXISTS (SELECT 1 FROM ideas WHERE ideas.image = images.name)`
+			   AND NOT (${IN_USE})`
 		)
 		.all() as { name: string }[];
 	for (const r of rows) deleteImage(r.name);

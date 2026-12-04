@@ -36,7 +36,10 @@ export const persons = sqliteTable(
 			.references(() => users.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
 		nickname: text('nickname'),
+		/** avatar emoji; '' = no avatar (initial is shown) */
 		emoji: text('emoji').notNull().default('🎁'),
+		/** uploaded picture (images.name); wins over the emoji */
+		photo: text('photo'),
 		color: text('color').notNull().default('pink'),
 		/** "MM-DD" or "YYYY-MM-DD" */
 		birthday: text('birthday'),
