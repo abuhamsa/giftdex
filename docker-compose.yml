@@ -1,0 +1,13 @@
+# Local test run without Authentik: DEV_USER logs everyone in as one user.
+# Production runs from the riftbase GitOps repo (stacks/giftdex) behind SWAG + Authentik.
+services:
+  giftdex:
+    build: .
+    ports:
+      - '3000:3000'
+    environment:
+      ORIGIN: http://localhost:3000
+      NODE_ENV: development # DEV_USER is refused in production mode
+      DEV_USER: demo
+    volumes:
+      - ./data:/data

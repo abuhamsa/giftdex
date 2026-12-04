@@ -1,0 +1,277 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { untrack } from 'svelte';
+	import { CATEGORIES, OCCASIONS, formatPrice } from '#lib/catalog.ts';
+	import { centsToInput } from '#lib/price.ts';
+	import type { IdeaView } from '#lib/server/ideas.ts';
+	import IdeaThumb from './IdeaThumb.svelte';
+	import { ImagePlus, LoaderCircle, Sparkles, X } from '@lucide/svelte';
+
+	type Values = Record<string, string | string[]>;
+	let {
+		idea = null,
+		values = null,
+		errors = {},
+		submitLabel,
+		cancelHref,
+		action = undefined
+	}: {
+		idea?: IdeaView | null;
+		values?: Values | null;
+		errors?: Record<string, string>;
+		submitLabel: string;
+		cancelHref: string;
+		action?: string;
+	} = $props();
+
+	// The fields start from the saved idea (or the values sent back after an error) and are then
+	// owned by this form.
+	const start = untrack(() => ({ idea, values }));
+	const v = (key: string, fallback: string | number | null | undefined = '') =>
+		start.values ? String(start.values[key] ?? '') : String(fallback ?? '');
+
+	let url = $state(v('url', start.idea?.url));
+	let title = $state(v('title', start.idea?.title));
+	let description = $state(v('description', start.idea?.description));
+	let price = $state(v('price', centsToInput(start.idea?.priceCents)));
+	let image = $state(v('image', start.idea?.image));
+	let category = $state(v('category', start.idea?.category ?? 'other'));
+	let occasion = $state(v('occasion', start.idea?.occasion));
+	let loading = $state(false);
+	let uploading = $state(false);
+	let saving = $state(false);
+	let notice = $state('');
+	let lastFetched = '';
+
+	interface PreviewResponse {
+		url?: string;
+		title?: string;
+		description?: string;
+		priceCents?: number;
+		currency?: string;
+		image?: string;
+	}
+	interface UploadResponse {
+		image?: string;
+		message?: string;
+	}
+
+	async function loadPreview() {
+		const target = url.trim();
+		if (!target || target === lastFetched) return;
+		lastFetched = target;
+		loading = true;
+		notice = '';
+		try {
+			const res = await fetch('/api/preview', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ url: target })
+			});
+			const data = res.ok ? ((await res.json()) as PreviewResponse | null) : null;
+			if (!data) {
+				notice = 'Zu diesem Link habe ich nichts gefunden: trag die Infos einfach selbst ein.';
+				return;
+			}
+			const filled: string[] = [];
+			if (data.url) url = data.url;
+			if (data.title && !title) {
+				title = data.title;
+				filled.push('Titel');
+			}
+			if (data.priceCents != null && !price) {
+				price = centsToInput(data.priceCents);
+				filled.push(`Preis (${formatPrice(data.priceCents, data.currency ?? 'CHF')})`);
+			}
+			if (data.image && !image) {
+				image = data.image;
+				filled.push('Bild');
+			}
+			if (data.description && !description) description = data.description;
+			notice = filled.length
+				? `✨ Übernommen: ${filled.join(', ')}`
+				: 'Der Shop verrät leider nichts: trag die Infos selbst ein.';
+		} catch {
+			notice = 'Der Link konnte nicht geladen werden.';
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function upload(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		uploading = true;
+		notice = '';
+		try {
+			const fd = new FormData();
+			fd.append('file', file);
+			const res = await fetch('/api/upload', { method: 'POST', body: fd });
+			const data = (await res.json().catch(() => null)) as UploadResponse | null;
+			if (res.ok && data?.image) image = data.image;
+			else notice = data?.message ?? 'Das Bild konnte nicht gespeichert werden.';
+		} finally {
+			uploading = false;
+			input.value = '';
+		}
+	}
+</script>
+
+<form
+	method="POST"
+	{action}
+	class="grid gap-6 lg:grid-cols-[1fr_18rem]"
+	use:enhance={() => {
+		saving = true;
+		return async ({ update }) => {
+			await update({ reset: false });
+			saving = false;
+		};
+	}}
+>
+	<div class="space-y-6">
+		<section class="space-y-4 card p-5">
+			<div>
+				<label class="label" for="url">🔗 Link</label>
+				<div class="flex gap-2">
+					<input
+						id="url"
+						name="url"
+						class="input"
+						type="text"
+						inputmode="url"
+						placeholder="https://… (Titel, Preis und Bild werden automatisch geholt)"
+						bind:value={url}
+						onblur={() => void loadPreview()}
+						onpaste={() => setTimeout(() => void loadPreview(), 0)}
+						autocomplete="off"
+					/>
+					<button
+						type="button"
+						class="btn-soft shrink-0"
+						onclick={() => ((lastFetched = ''), loadPreview())}
+						disabled={!url || loading}
+						title="Infos vom Link holen"
+					>
+						{#if loading}<LoaderCircle size={16} class="animate-spin" />{:else}<Sparkles
+								size={16}
+							/>{/if}
+						<span class="hidden sm:inline">Holen</span>
+					</button>
+				</div>
+				{#if errors.url}<p class="field-error">{errors.url}</p>{/if}
+				{#if notice}<p
+						class="mt-2 text-sm font-semibold text-ink-500 dark:text-ink-300"
+						aria-live="polite"
+					>
+						{notice}
+					</p>{/if}
+			</div>
+			<div>
+				<label class="label" for="title">Was ist es? *</label>
+				<input
+					id="title"
+					name="title"
+					class="input text-lg font-bold"
+					required
+					maxlength="200"
+					bind:value={title}
+					autocomplete="off"
+				/>
+				{#if errors.title}<p class="field-error">{errors.title}</p>{/if}
+			</div>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<div>
+					<label class="label" for="price">Preis (CHF)</label>
+					<input
+						id="price"
+						name="price"
+						class="input"
+						inputmode="decimal"
+						placeholder="z. B. 49.90"
+						bind:value={price}
+						autocomplete="off"
+					/>
+					{#if errors.price}<p class="field-error">{errors.price}</p>{/if}
+				</div>
+				<div>
+					<label class="label" for="occasion">Anlass</label>
+					<select id="occasion" name="occasion" class="input" bind:value={occasion}>
+						<option value="">Kein bestimmter Anlass</option>
+						{#each OCCASIONS as o (o.key)}<option value={o.key}>{o.emoji} {o.label}</option>{/each}
+					</select>
+				</div>
+			</div>
+			<div>
+				<label class="label" for="description">Notiz</label>
+				<textarea
+					id="description"
+					name="description"
+					class="input"
+					rows="3"
+					maxlength="2000"
+					placeholder="Farbe, Grösse, wo gesehen…"
+					bind:value={description}></textarea>
+			</div>
+		</section>
+
+		<section class="card p-5">
+			<fieldset>
+				<legend class="label">Kategorie</legend>
+				<div class="flex flex-wrap gap-2">
+					{#each CATEGORIES as c (c.key)}
+						<label class="cursor-pointer">
+							<input
+								type="radio"
+								name="category"
+								value={c.key}
+								bind:group={category}
+								class="peer sr-only"
+							/>
+							<span
+								class="chip {c.chip} px-3 py-1.5 text-sm uppercase opacity-40 grayscale transition peer-checked:opacity-100 peer-checked:shadow-pop peer-checked:grayscale-0 peer-focus-visible:outline-3 peer-focus-visible:outline-lens hover:opacity-80"
+							>
+								{c.emoji}
+								{c.label}
+							</span>
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+		</section>
+	</div>
+
+	<aside class="space-y-3">
+		<div class="overflow-hidden card p-3">
+			<IdeaThumb image={image || null} cat={category} size="lg" />
+			<input type="hidden" name="image" value={image} />
+			<div class="mt-3 flex gap-2">
+				<label class="btn-soft flex-1 cursor-pointer">
+					{#if uploading}<LoaderCircle size={16} class="animate-spin" />{:else}<ImagePlus
+							size={16}
+						/>{/if}
+					{image ? 'Anderes Bild' : 'Bild hochladen'}
+					<input type="file" accept="image/*" class="sr-only" onchange={(e) => void upload(e)} />
+				</label>
+				{#if image}
+					<button
+						type="button"
+						class="btn-ghost"
+						onclick={() => (image = '')}
+						aria-label="Bild entfernen"
+					>
+						<X size={16} />
+					</button>
+				{/if}
+			</div>
+			{#if !image}<p class="mt-2 text-center text-xs text-ink-400">
+					Ohne Bild zeigt GiftDex das Kategorie-Icon.
+				</p>{/if}
+		</div>
+		<button class="btn-primary w-full text-base" disabled={saving || uploading}>
+			{saving ? 'Speichert…' : submitLabel}
+		</button>
+		<a href={cancelHref} class="btn-soft w-full">Abbrechen</a>
+	</aside>
+</form>
