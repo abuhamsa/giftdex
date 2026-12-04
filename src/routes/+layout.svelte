@@ -2,16 +2,17 @@
 	import type { LayoutProps } from './$types';
 	import './layout.css';
 	import { navigating, page } from '$app/state';
-	import { Search, Sparkles, Bookmark, BookOpen } from '@lucide/svelte';
+	import { Bookmark, BookOpen, Plus, Search, Sparkles } from '@lucide/svelte';
 
 	let { data, children }: LayoutProps = $props();
 	const busy = $derived(!!navigating.to);
 	let q = $state(page.url.pathname === '/search' ? (page.url.searchParams.get('q') ?? '') : '');
 	const nav = [
-		{ href: '/', label: 'Dex', icon: BookOpen },
-		{ href: '/ideas', label: 'Alle Ideen', icon: Sparkles },
-		{ href: '/lesezeichen', label: 'Lesezeichen', icon: Bookmark }
+		{ href: '/', label: 'Dex', short: 'Dex', icon: BookOpen },
+		{ href: '/ideas', label: 'Alle Ideen', short: 'Ideen', icon: Sparkles },
+		{ href: '/lesezeichen', label: 'Lesezeichen', short: 'Lesezeichen', icon: Bookmark }
 	];
+	const firstName = $derived(data.user.name.split(' ')[0] || data.user.username);
 	const active = (href: string) =>
 		href === '/'
 			? page.url.pathname === '/' || page.url.pathname.startsWith('/p/')
@@ -26,25 +27,52 @@
 	>
 		<!-- dex shell -->
 		<header class="relative bg-dex-500 px-4 pt-4 pb-5 text-white sm:px-6">
-			<div class="flex items-center gap-4">
-				<a href="/" class="flex items-center gap-4" aria-label="GiftDex Startseite">
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+				<!-- the big lens: quick way to a new idea -->
+				<a
+					href="/add"
+					class="group relative shrink-0 rounded-full focus-visible:outline-4 focus-visible:outline-white"
+					aria-label="Neue Idee erfassen"
+					title="Neue Idee erfassen"
+				>
 					<span
 						class="lens {busy
 							? 'lens-busy'
-							: ''} relative grid h-14 w-14 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sky-300 to-lens"
+							: ''} relative grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-sky-300 to-lens transition group-hover:scale-105"
 					>
 						<span class="absolute top-2.5 left-3 h-3.5 w-3.5 rounded-full bg-white/80"></span>
+						<Plus
+							size={26}
+							strokeWidth={3}
+							class="text-white opacity-0 drop-shadow transition group-hover:opacity-100 group-focus-visible:opacity-100"
+							aria-hidden="true"
+						/>
 					</span>
+					<span
+						class="absolute -right-1 -bottom-1 grid h-6 w-6 place-items-center rounded-full bg-white text-dex-600 shadow ring-2 ring-dex-500"
+						aria-hidden="true"
+					>
+						<Plus size={14} strokeWidth={3.5} />
+					</span>
+				</a>
+				<a href="/" class="flex items-center gap-4" aria-label="GiftDex Startseite">
 					<span class="flex gap-1.5" aria-hidden="true">
 						<span class="h-3.5 w-3.5 rounded-full bg-dex-700 ring-2 ring-ink-900/30"></span>
 						<span class="h-3.5 w-3.5 rounded-full bg-yellow-300 ring-2 ring-ink-900/30"></span>
 						<span class="h-3.5 w-3.5 rounded-full bg-mint-300 ring-2 ring-ink-900/30"></span>
 					</span>
-					<span class="hidden pixel text-2xl drop-shadow-[0_2px_0_rgba(0,0,0,0.25)] sm:inline">
+					<span class="pixel text-xl drop-shadow-[0_2px_0_rgba(0,0,0,0.25)] sm:text-2xl">
 						GiftDex
 					</span>
 				</a>
-				<form action="/search" method="GET" class="ml-auto w-full max-w-sm" role="search">
+				<!-- phone: own name top right; larger screens show it next to the menu -->
+				<span
+					class="ml-auto max-w-[40%] truncate rounded-full bg-dex-600/60 px-3 py-1 text-sm font-extrabold sm:hidden"
+					title={data.user.username}
+				>
+					👋 {firstName}
+				</span>
+				<form action="/search" method="GET" class="w-full sm:ml-auto sm:max-w-sm" role="search">
 					<label class="relative block">
 						<span class="sr-only">Suchen</span>
 						<Search
@@ -62,22 +90,27 @@
 					</label>
 				</form>
 			</div>
-			<nav class="mt-4 flex items-center gap-2" aria-label="Hauptnavigation">
+			<nav class="mt-4 grid grid-cols-3 gap-2 sm:flex sm:items-center" aria-label="Hauptnavigation">
 				{#each nav as n (n.href)}
 					<a
 						href={n.href}
-						class="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-extrabold transition {active(
+						class="inline-flex items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-sm font-extrabold whitespace-nowrap transition sm:px-4 {active(
 							n.href
 						)
 							? 'bg-white text-dex-600 shadow-pop'
 							: 'bg-dex-600/60 text-white hover:bg-dex-600'}"
 						aria-current={active(n.href) ? 'page' : undefined}
 					>
-						<n.icon size={16} aria-hidden="true" />{n.label}
+						<n.icon size={16} class="shrink-0" aria-hidden="true" />
+						<span class="sm:hidden">{n.short}</span>
+						<span class="hidden sm:inline">{n.label}</span>
 					</a>
 				{/each}
-				<span class="ml-auto truncate text-sm font-bold text-white/90" title={data.user.username}>
-					👋 {data.user.name.split(' ')[0]}
+				<span
+					class="ml-auto hidden truncate text-sm font-bold text-white/90 sm:inline"
+					title={data.user.username}
+				>
+					👋 {firstName}
 				</span>
 			</nav>
 			<!-- hinge -->

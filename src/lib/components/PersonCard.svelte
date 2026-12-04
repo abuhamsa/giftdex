@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PersonAvatar from '#lib/components/PersonAvatar.svelte';
 	import { dexNo, personColor } from '#lib/catalog.ts';
 	import { countdownLabel, nextBirthday } from '#lib/dates.ts';
 	import type { PersonSummary } from '#lib/server/persons.ts';
@@ -36,11 +37,10 @@
 			</span>
 		</div>
 		<div class="my-2 flex items-center gap-3">
-			<div
-				class="wiggle grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white text-4xl shadow-pop ring-2 ring-ink-900/10 dark:bg-ink-800"
-			>
-				{person.emoji}
-			</div>
+			<PersonAvatar
+				{person}
+				class="wiggle h-16 w-16 bg-white text-4xl shadow-pop ring-2 ring-ink-900/10 dark:bg-ink-800"
+			/>
 			<div class="min-w-0">
 				<h2 class="truncate text-xl font-black text-ink-900 dark:text-white">{person.name}</h2>
 				{#if person.nickname}<p class="truncate text-sm text-ink-500 dark:text-ink-300">

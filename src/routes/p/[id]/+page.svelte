@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PersonAvatar from '#lib/components/PersonAvatar.svelte';
 	import type { PageProps } from './$types';
 	import { page } from '$app/state';
 	import { setQuery } from '#lib/url.ts';
@@ -81,7 +82,7 @@
 			<div
 				class="grid h-32 w-32 place-items-center rounded-[2rem] border-4 border-ink-800 bg-gradient-to-br from-white to-ink-50 text-7xl shadow-pop dark:border-ink-600 dark:from-ink-800 dark:to-ink-900"
 			>
-				<span class="wiggle">{p.emoji}</span>
+				<PersonAvatar person={p} square class="wiggle h-full w-full" />
 			</div>
 			<span
 				class="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-ink-800 px-2.5 py-0.5 pixel text-xs text-white"

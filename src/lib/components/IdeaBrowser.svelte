@@ -17,12 +17,14 @@
 	let status = $state(q.get('status') ?? 'open');
 	let occasion = $state(q.get('occasion') ?? '');
 	let cat = $state(q.get('cat') ?? '');
+	let person = $state(q.get('person') ?? '');
 	let favOnly = $state(q.get('fav') === '1');
 	let maxPrice = $state(q.get('max') ?? '');
 	let showFilters = $state(
 		!!(
 			q.get('occasion') ||
 			q.get('cat') ||
+			q.get('person') ||
 			q.get('fav') ||
 			q.get('max') ||
 			(q.get('status') && q.get('status') !== 'open')
@@ -31,7 +33,16 @@
 
 	$effect(() => {
 		setQuery(
-			{ sort, group, status, occasion, cat, fav: favOnly ? '1' : '', max: String(maxPrice ?? '') },
+			{
+				sort,
+				group,
+				status,
+				occasion,
+				cat,
+				person,
+				fav: favOnly ? '1' : '',
+				max: String(maxPrice ?? '')
+			},
 			{ sort: 'new', group: 'none', status: 'open' }
 		);
 	});
@@ -40,6 +51,7 @@
 		(status !== 'open' ? 1 : 0) +
 			(occasion ? 1 : 0) +
 			(cat ? 1 : 0) +
+			(person ? 1 : 0) +
 			(favOnly ? 1 : 0) +
 			(maxPrice ? 1 : 0)
 	);
@@ -48,6 +60,7 @@
 		status = 'open';
 		occasion = '';
 		cat = '';
+		person = '';
 		favOnly = false;
 		maxPrice = '';
 	}
@@ -59,11 +72,23 @@
 			if (status !== 'open' && status !== 'all' && i.status !== status) return false;
 			if (occasion && i.occasion !== occasion) return false;
 			if (cat && i.category !== cat) return false;
+			if (person && String(i.personId) !== person) return false;
 			if (favOnly && !i.favorite) return false;
 			if (max !== null && (i.priceCents == null || i.priceCents > max)) return false;
 			return true;
 		});
 	});
+
+	/** persons that have ideas in this list, for the person filter */
+	const persons = $derived(
+		[...new Map(ideas.map((i) => [i.personId, i])).values()]
+			.map((i) => ({
+				id: String(i.personId),
+				label: `${i.personEmoji} ${i.personName}`.trim(),
+				name: i.personName
+			}))
+			.sort((a, b) => a.name.localeCompare(b.name, 'de'))
+	);
 
 	const sorted = $derived.by(() => {
 		const list = [...filtered];
@@ -195,7 +220,20 @@
 </div>
 
 {#if showFilters}
-	<div class="mb-6 grid gap-4 card p-4 sm:grid-cols-2 lg:grid-cols-4">
+	<div
+		class="mb-6 grid gap-4 card p-4 sm:grid-cols-2 {showPerson
+			? 'lg:grid-cols-5'
+			: 'lg:grid-cols-4'}"
+	>
+		{#if showPerson}
+			<div>
+				<label class="label" for="f-person">Person</label>
+				<select id="f-person" class="input" bind:value={person}>
+					<option value="">Alle Personen</option>
+					{#each persons as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
+				</select>
+			</div>
+		{/if}
 		<div>
 			<label class="label" for="f-status">Status</label>
 			<select id="f-status" class="input" bind:value={status}>
@@ -232,7 +270,7 @@
 			/>
 		</div>
 		{#if activeFilters}
-			<div class="sm:col-span-2 lg:col-span-4">
+			<div class="sm:col-span-2 {showPerson ? 'lg:col-span-5' : 'lg:col-span-4'}">
 				<button type="button" class="btn-ghost" onclick={resetFilters}>
 					<X size={16} /> Filter zurücksetzen
 				</button>

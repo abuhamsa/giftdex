@@ -48,10 +48,10 @@ test('bookmarklet hands a shop page over to GiftDex', async ({ browser }) => {
 	await ctx.close();
 });
 
-test('the add page without data explains the bookmarklet', async ({ browser }) => {
+test('the add page without data asks for a link and the person', async ({ browser }) => {
 	const ctx = await browser.newContext({ extraHTTPHeaders: { 'X-authentik-uid': 'opa' } });
 	const page = await ctx.newPage();
 	await page.goto('/add');
-	await expect(page.getByText('Hier ist nichts angekommen')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Neue Idee' })).toBeVisible();
 	await ctx.close();
 });

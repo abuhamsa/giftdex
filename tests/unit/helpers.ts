@@ -11,6 +11,7 @@ export function personInput(name: string, extra: Partial<PersonInput> = {}): Per
 		name,
 		nickname: null,
 		emoji: '🐱',
+		photo: null,
 		color: 'pink',
 		birthday: null,
 		interests: [],

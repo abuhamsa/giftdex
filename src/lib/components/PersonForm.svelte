@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { untrack } from 'svelte';
 	import { AVATARS, CATEGORIES, PERSON_COLORS } from '#lib/catalog.ts';
+	import AvatarPicker from './AvatarPicker.svelte';
 	import { parseBirthday } from '#lib/dates.ts';
 	import type { PersonDetail } from '#lib/server/persons.ts';
 
@@ -25,7 +26,15 @@
 	const v = (key: string, fallback: string | number | null | undefined = '') =>
 		values ? String(values[key] ?? '') : String(fallback ?? '');
 
-	let emoji = $state(v('emoji', start.person?.emoji ?? '🐱'));
+	// Avatar: an emoji from the list, "custom" (own emoji), "photo" or "none".
+	const startEmoji = start.person?.emoji ?? '🐱';
+	const startChoice = start.person?.photo
+		? 'photo'
+		: startEmoji === ''
+			? 'none'
+			: AVATARS.includes(startEmoji)
+				? startEmoji
+				: 'custom';
 	let color = $state(v('color', start.person?.color ?? 'pink'));
 	let interests = $state<string[]>(
 		start.values
@@ -90,21 +99,12 @@
 			</div>
 		</div>
 
-		<fieldset>
-			<legend class="label">Avatar</legend>
-			<div class="flex flex-wrap gap-1.5">
-				{#each AVATARS as a (a)}
-					<label class="cursor-pointer">
-						<input type="radio" name="emoji" value={a} bind:group={emoji} class="peer sr-only" />
-						<span
-							class="grid h-11 w-11 place-items-center rounded-2xl bg-ink-50 text-2xl transition peer-checked:scale-110 peer-checked:bg-dex-100 peer-checked:ring-3 peer-checked:ring-dex-400 peer-focus-visible:outline-3 peer-focus-visible:outline-lens hover:bg-ink-100 dark:bg-ink-800"
-						>
-							{a}
-						</span>
-					</label>
-				{/each}
-			</div>
-		</fieldset>
+		<!-- own component: its state changes must not re-render (and reset) the other fields -->
+		<AvatarPicker
+			choice={v('emoji', startChoice)}
+			customEmoji={v('custom_emoji', startChoice === 'custom' ? startEmoji : '')}
+			photo={v('photo', start.person?.photo)}
+		/>
 
 		<fieldset>
 			<legend class="label">Kartenfarbe</legend>

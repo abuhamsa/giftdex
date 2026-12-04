@@ -47,11 +47,35 @@ function birthdayFrom(fd: FormData, errors: Errors): string | null {
 	return value;
 }
 
+/** One user-perceived character (emoji with skin tone or ZWJ sequence included), or null. */
+export function singleGrapheme(value: string | null): string | null {
+	const v = value?.trim();
+	if (!v) return null;
+	const parts = [...new Intl.Segmenter('de', { granularity: 'grapheme' }).segment(v)];
+	return parts.length === 1 && v.length <= 16 ? v : null;
+}
+
+/**
+ * The avatar field: an emoji from the list, "custom" (own emoji in custom_emoji), "photo" (uploaded
+ * picture in photo) or "none". The route still checks that the picture may be attached.
+ */
+function avatarFrom(fd: FormData): { emoji: string; photo: string | null } {
+	const choice = str(fd, 'emoji', 16);
+	if (choice === 'none') return { emoji: '', photo: null };
+	if (choice === 'photo') {
+		const photo = str(fd, 'photo', 100);
+		return photo ? { emoji: '', photo } : { emoji: '🎁', photo: null };
+	}
+	if (choice === 'custom')
+		return { emoji: singleGrapheme(str(fd, 'custom_emoji', 32)) ?? '🎁', photo: null };
+	return { emoji: choice && AVATARS.includes(choice) ? choice : '🎁', photo: null };
+}
+
 export function parsePerson(fd: FormData): Parsed<PersonInput> {
 	const errors: Errors = {};
 	const name = str(fd, 'name', 60);
 	if (!name) errors.name = 'Wie heisst die Person?';
-	const emoji = str(fd, 'emoji', 16);
+	const avatar = avatarFrom(fd);
 	const color = str(fd, 'color', 20);
 	const sizes: PersonSizes = {};
 	for (const k of ['top', 'bottom', 'shoes', 'ring', 'other'] as const) {
@@ -65,7 +89,7 @@ export function parsePerson(fd: FormData): Parsed<PersonInput> {
 		data: {
 			name: name!,
 			nickname: str(fd, 'nickname', 60),
-			emoji: emoji && AVATARS.includes(emoji) ? emoji : '🎁',
+			...avatar,
 			color: color && color in PERSON_COLORS ? color : 'pink',
 			birthday,
 			interests: fd
