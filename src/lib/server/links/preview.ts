@@ -5,7 +5,7 @@ import { titleFromUrl } from '../../links';
 import { parsePrice } from '../../price';
 import { log } from '../log';
 import { storeImage } from '../images';
-import { safeFetch } from './ssrf';
+import { shopFetch } from './impersonate';
 
 export interface LinkPreview {
 	title?: string;
@@ -178,7 +178,7 @@ function fallback(url: string): LinkPreview {
 export async function fetchPreview(url: string, uid: number): Promise<LinkPreview> {
 	let page;
 	try {
-		page = await safeFetch(url, { maxBytes: 3 * 1024 * 1024, timeoutMs: 6000 });
+		page = await shopFetch(url, { maxBytes: 3 * 1024 * 1024, timeoutMs: 6000 });
 	} catch (err) {
 		log.info({ err: (err as Error).message }, 'link preview failed');
 		return fallback(url);
@@ -194,7 +194,7 @@ export async function fetchPreview(url: string, uid: number): Promise<LinkPrevie
 	};
 	if (imageUrl) {
 		try {
-			const img = await safeFetch(imageUrl, { accept: 'image/*', maxBytes: 5 * 1024 * 1024 });
+			const img = await shopFetch(imageUrl, { accept: 'image/*', maxBytes: 5 * 1024 * 1024 });
 			if (img.status === 200) result.image = await storeImage(img.body, uid);
 		} catch {
 			// a preview without image is fine
