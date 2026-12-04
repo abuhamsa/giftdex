@@ -100,20 +100,56 @@ function jsonLdProduct(html: string) {
 	return undefined;
 }
 
+/**
+ * Amazon has no OpenGraph tags; title, picture and price sit in its own markup. Used only for
+ * whatever JSON-LD and meta tags did not provide.
+ */
+function amazonProduct(html: string) {
+	if (!html.includes('id="productTitle"')) return undefined;
+	const title = /id="productTitle"[^>]*>([^<]+)</.exec(html)?.[1];
+	const image =
+		/data-old-hires="(https:[^"]+)"/.exec(html)?.[1] ??
+		/"hiRes":"(https:[^"]+)"/.exec(html)?.[1] ??
+		/id="landingImage"[^>]*src="(https:[^"]+)"/.exec(html)?.[1];
+	const core = html.indexOf('corePrice');
+	const offscreen =
+		core >= 0 ? /class="a-offscreen">([^<]{1,30})</.exec(html.slice(core))?.[1] : undefined;
+	const amount = /"priceAmount":([\d.]+)/.exec(html)?.[1];
+	const symbol = offscreen ? decodeEntities(offscreen) : undefined;
+	const currency = symbol?.includes('CHF')
+		? 'CHF'
+		: symbol && /€|EUR/.test(symbol)
+			? 'EUR'
+			: undefined;
+	return {
+		name: title ? decodeEntities(title) : undefined,
+		image,
+		price: amount ?? symbol,
+		currency
+	};
+}
+
 export function parsePreview(html: string, pageUrl: string): ParsedPreview {
 	const head = html.slice(0, 1_500_000);
 	const ld = jsonLdProduct(head);
+	const amazon = amazonProduct(html);
 	const titleTag = /<title[^>]*>([^<]*)<\/title>/i.exec(head)?.[1];
 	const title =
 		ld?.name ??
 		meta(head, ['og:title', 'twitter:title']) ??
+		amazon?.name ??
 		(titleTag ? decodeEntities(titleTag) : undefined);
 	const description = meta(head, ['og:description', 'description', 'twitter:description']);
-	const priceRaw = ld?.price ?? meta(head, ['product:price:amount', 'og:price:amount', 'price']);
+	const priceRaw =
+		ld?.price ?? meta(head, ['product:price:amount', 'og:price:amount', 'price']) ?? amazon?.price;
 	const currency =
-		ld?.currency ?? meta(head, ['product:price:currency', 'og:price:currency', 'priceCurrency']);
+		ld?.currency ??
+		meta(head, ['product:price:currency', 'og:price:currency', 'priceCurrency']) ??
+		amazon?.currency;
 	const image =
-		ld?.image ?? meta(head, ['og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image']);
+		ld?.image ??
+		meta(head, ['og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image']) ??
+		amazon?.image;
 	let imageUrl: string | undefined;
 	try {
 		imageUrl = image ? new URL(image, pageUrl).toString() : undefined;
