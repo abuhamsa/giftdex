@@ -94,11 +94,13 @@
 	interface Group {
 		key: string;
 		label: string;
+		/** for person groups: sort by name, not by the emoji in the label */
+		sortKey: string;
 		items: IdeaView[];
 	}
 
 	const groups = $derived.by((): Group[] => {
-		if (group === 'none') return [{ key: 'all', label: '', items: sorted }];
+		if (group === 'none') return [{ key: 'all', label: '', sortKey: '', items: sorted }];
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, rebuilt on every change
 		const map = new Map<string, Group>();
 		const order: string[] =
@@ -125,12 +127,12 @@
 				key = String(i.personId);
 				label = `${i.personEmoji} ${i.personName}`;
 			}
-			if (!map.has(key)) map.set(key, { key, label, items: [] });
+			if (!map.has(key)) map.set(key, { key, label, sortKey: i.personName, items: [] });
 			map.get(key)!.items.push(i);
 		}
 		const list = [...map.values()];
 		if (order.length) list.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
-		else list.sort((a, b) => a.label.localeCompare(b.label, 'de'));
+		else list.sort((a, b) => a.sortKey.localeCompare(b.sortKey, 'de'));
 		return list;
 	});
 </script>
