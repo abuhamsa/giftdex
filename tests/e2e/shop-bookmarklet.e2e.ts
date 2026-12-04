@@ -24,7 +24,8 @@ test('bookmarklet hands a shop page over to GiftDex', async ({ browser }) => {
 	await page.getByRole('button', { name: 'Eintragen' }).click();
 	await expect(page.getByRole('heading', { name: 'Enkel', level: 1 })).toBeVisible();
 
-	await page.goto('/lesezeichen');
+	await page.goto('/einrichten');
+	await page.getByRole('tab', { name: /Computer/ }).click();
 	const href = await page.getByRole('link', { name: 'In GiftDex speichern' }).getAttribute('href');
 	expect(href).toMatch(/^javascript:/);
 	const code = decodeURIComponent(href!.slice('javascript:'.length));

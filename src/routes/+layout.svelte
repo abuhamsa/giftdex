@@ -2,7 +2,7 @@
 	import type { LayoutProps } from './$types';
 	import './layout.css';
 	import { navigating, page } from '$app/state';
-	import { Bookmark, BookOpen, Plus, Search, Sparkles } from '@lucide/svelte';
+	import { BookOpen, Plus, Search, Settings, Sparkles } from '@lucide/svelte';
 
 	let { data, children }: LayoutProps = $props();
 	const busy = $derived(!!navigating.to);
@@ -10,7 +10,7 @@
 	const nav = [
 		{ href: '/', label: 'Dex', short: 'Dex', icon: BookOpen },
 		{ href: '/ideas', label: 'Alle Ideen', short: 'Ideen', icon: Sparkles },
-		{ href: '/lesezeichen', label: 'Lesezeichen', short: 'Lesezeichen', icon: Bookmark }
+		{ href: '/einrichten', label: 'Einrichten', short: 'Einrichten', icon: Settings }
 	];
 	const firstName = $derived(data.user.name.split(' ')[0] || data.user.username);
 	const active = (href: string) =>
