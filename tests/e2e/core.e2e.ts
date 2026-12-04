@@ -1,0 +1,161 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+const SHOTS = process.env.E2E_SHOTS; // folder for screenshots, optional
+
+async function as(browser: Browser, uid: string, name: string, mobile = false): Promise<Page> {
+	const ctx = await browser.newContext({
+		extraHTTPHeaders: {
+			'X-authentik-uid': uid,
+			'X-authentik-username': uid,
+			// Headers are Latin-1 on the wire; Authentik sends UTF-8 bytes.
+			'X-authentik-name': String.fromCharCode(...new TextEncoder().encode(name))
+		},
+		...(mobile
+			? { viewport: { width: 390, height: 844 } }
+			: { viewport: { width: 1280, height: 900 } })
+	});
+	return ctx.newPage();
+}
+
+async function shot(page: Page, name: string) {
+	if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+}
+
+test('collect, share, rate, reserve, gift and search', async ({ browser }) => {
+	const jana = await as(browser, 'jana', 'Jana Müller');
+	const tom = await as(browser, 'tom', 'Tom Graf');
+	const mama = await as(browser, 'mama', 'Mama Müller');
+	const stranger = await as(browser, 'fremd', 'Fremde Person');
+	for (const p of [tom, mama, stranger]) await p.goto('/'); // they exist after their first visit
+
+	// empty dex
+	await jana.goto('/');
+	await expect(jana.getByRole('heading', { name: 'Willkommen im GiftDex!' })).toBeVisible();
+	await expect(jana.getByText('👋 Jana')).toBeVisible();
+	await shot(jana, '01-empty');
+
+	// new person
+	await jana.getByRole('link', { name: 'Erste Person eintragen' }).click();
+	await jana.getByLabel('Name *').fill('Mama');
+	await jana.getByLabel('Spitzname').fill('Mami');
+	await jana.locator('label:has(input[value="🦉"])').click();
+	await jana.locator('label:has(input[value="lilac"])').click();
+	await jana.getByLabel('Tag').fill('24');
+	await jana.getByLabel('Monat').selectOption('12');
+	await jana.getByLabel('Jahr').fill('1962');
+	for (const t of ['garden', 'books', 'food'])
+		await jana.locator(`label:has(input[value="${t}"])`).click();
+	await jana.getByLabel('💚 Mag').fill('Orchideen, Krimis, dunkle Schokolade');
+	await jana.getByLabel('Schuhe').fill('39');
+	await shot(jana, '02-person-form');
+	await jana.getByRole('button', { name: 'Eintragen' }).click();
+	await expect(jana).toHaveURL(/\/p\/1$/);
+	await expect(jana.getByRole('heading', { name: 'Mama', level: 1 })).toBeVisible();
+
+	// ideas
+	const ideas: [string, string, string, string][] = [
+		['Orchidee Phalaenopsis', '39.90', 'birthday', 'garden'],
+		['Krimi-Abo für ein Jahr', '120', 'christmas', 'books'],
+		['Schoggi-Degustation', '65', 'christmas', 'food'],
+		['Gartenschere', '', '', 'tools']
+	];
+	for (const [title, price, occasion, category] of ideas) {
+		await jana.getByRole('link', { name: 'Idee', exact: true }).click();
+		await jana.getByLabel('Was ist es? *').fill(title);
+		if (price) await jana.getByLabel('Preis (CHF)').fill(price);
+		if (occasion) await jana.getByLabel('Anlass').selectOption(occasion);
+		await jana.locator(`label:has(input[name="category"][value="${category}"])`).click();
+		if (title.startsWith('Krimi')) await shot(jana, '03-idea-form');
+		await jana.getByRole('button', { name: 'Idee speichern' }).click();
+		await expect(jana).toHaveURL(/\/p\/1$/);
+	}
+	await expect(jana.getByRole('heading', { level: 3 })).toHaveCount(4);
+
+	// share with Tom (view) and protect from Mama
+	await jana.getByRole('link', { name: 'Teilen' }).click();
+	await jana.getByLabel('Person auswählen').selectOption({ label: 'Tom Graf (@tom)' });
+	await jana.getByRole('button', { name: 'Teilen' }).click();
+	await expect(jana.getByRole('listitem').filter({ hasText: 'Tom Graf' })).toBeVisible();
+	await jana.getByLabel('GiftDex-Konto von Mama').selectOption({ label: 'Mama Müller (@mama)' });
+	await jana.getByRole('button', { name: 'Speichern' }).click();
+	await expect(jana.getByText('✔ Geschützt vor Mama Müller')).toBeVisible();
+	await shot(jana, '04-share');
+
+	// Tom collaborates
+	await tom.goto('/');
+	await expect(tom.getByRole('heading', { name: 'Mama' })).toBeVisible();
+	await shot(tom, '05-dex-tom');
+	await tom.getByRole('link', { name: /Mama/ }).first().click();
+	await tom.getByRole('link', { name: 'Orchidee Phalaenopsis' }).click();
+	await tom.getByRole('button', { name: '5 von 5 Herzen' }).click();
+	await expect(tom.getByText('Ø 5.0 (1)')).toBeVisible();
+	await tom.getByRole('button', { name: 'Als Favorit markieren' }).click();
+	await expect(tom.getByRole('button', { name: 'Favorit entfernen' })).toBeVisible();
+	await tom.getByRole('button', { name: /Reserviert/ }).click();
+	await expect(tom.getByText(/Reserviert von Tom Graf/)).toBeVisible();
+	await tom.getByLabel('Kommentar').fill('Ich kauf sie am Samstag auf dem Markt 🌸');
+	await tom.getByRole('button', { name: 'Senden' }).click();
+	await expect(tom.getByText('auf dem Markt')).toBeVisible();
+	await shot(tom, '06-idea-detail');
+	// Tom may not edit Jana's idea
+	await expect(tom.getByRole('link', { name: 'Bearbeiten' })).toHaveCount(0);
+
+	// Jana sees the reservation and gifts the Krimi-Abo
+	await jana.goto('/p/1');
+	await expect(jana.getByTitle('Reserviert von Tom Graf')).toBeVisible();
+	await jana.getByRole('link', { name: 'Krimi-Abo für ein Jahr' }).click();
+	await jana.getByRole('button', { name: /Verschenkt/ }).click();
+	await expect(jana.getByText(/Verschenkt von Jana Müller/)).toBeVisible();
+	await jana.goto('/p/1?tab=caught');
+	await expect(jana.getByText('Krimi-Abo für ein Jahr')).toBeVisible();
+	await shot(jana, '07-caught');
+
+	// sorting, grouping, filters
+	await jana.goto('/p/1');
+	await jana.getByLabel('Gruppieren').selectOption('occasion');
+	await expect(jana.getByRole('heading', { name: /Weihnachten/ })).toBeVisible();
+	await expect(jana).toHaveURL(/group=occasion/);
+	await jana.getByLabel('Sortieren').selectOption('price_desc');
+	await shot(jana, '08-person-grouped');
+	await jana.getByRole('button', { name: 'Filter' }).click();
+	await jana.getByLabel('Höchstens (CHF)').fill('50');
+	await expect(jana.getByRole('heading', { level: 3 })).toHaveCount(1);
+	await jana.getByRole('button', { name: 'Filter zurücksetzen' }).first().click();
+	await jana.getByRole('button', { name: '⭐ Meine Favoriten' }).click();
+	await expect(jana.getByText('Keine Ideen passen zu diesen Filtern.')).toBeVisible();
+
+	// all ideas grouped by person
+	await jana.goto('/ideas?group=person');
+	await expect(jana.getByRole('heading', { name: /Mama/ })).toBeVisible();
+	await shot(jana, '09-all-ideas');
+
+	// global search
+	await jana.getByPlaceholder('Personen & Ideen suchen…').fill('schog');
+	await jana.keyboard.press('Enter');
+	await expect(jana.getByText('Schoggi-Degustation')).toBeVisible();
+	await jana.goto('/search?q=orchid');
+	await expect(jana.getByText('Orchidee Phalaenopsis')).toBeVisible();
+	await shot(jana, '10-search');
+
+	// Mama (linked) and strangers see nothing
+	for (const p of [mama, stranger]) {
+		await p.goto('/search?q=orchid');
+		await expect(p.getByText('Nichts gefunden')).toBeVisible();
+		const res = await p.goto('/p/1');
+		expect(res?.status()).toBe(404);
+		expect((await p.goto('/i/1'))?.status()).toBe(404);
+	}
+
+	// dex overview + mobile
+	await jana.goto('/');
+	await expect(jana.getByText('🎂 Mama in 20 Tagen').or(jana.getByText(/🎂 Mama/))).toBeVisible();
+	await shot(jana, '11-dex');
+	const mobile = await as(browser, 'jana', 'Jana Müller', true);
+	await mobile.goto('/p/1');
+	await shot(mobile, '12-mobile-person');
+});
+
+test('requires Authentik headers', async ({ request }) => {
+	expect((await request.get('/', { headers: {} })).status()).toBe(401);
+	expect((await request.get('/healthz')).status()).toBe(200);
+});

@@ -1,0 +1,178 @@
+import { sql } from 'drizzle-orm';
+import {
+	check,
+	index,
+	integer,
+	primaryKey,
+	sqliteTable,
+	text,
+	uniqueIndex
+} from 'drizzle-orm/sqlite-core';
+
+const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
+
+/** People who log in through Authentik. Created on their first visit. */
+export const users = sqliteTable(
+	'users',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		authUid: text('auth_uid').notNull(),
+		username: text('username').notNull(),
+		name: text('name').notNull(),
+		email: text('email'),
+		createdAt: text('created_at').notNull().default(now),
+		lastSeenAt: text('last_seen_at').notNull().default(now)
+	},
+	(t) => [uniqueIndex('users_auth_uid').on(t.authUid)]
+);
+
+/** A person who gets gifts: one "dex entry". */
+export const persons = sqliteTable(
+	'persons',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		ownerId: integer('owner_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		nickname: text('nickname'),
+		emoji: text('emoji').notNull().default('🎁'),
+		color: text('color').notNull().default('pink'),
+		/** "MM-DD" or "YYYY-MM-DD" */
+		birthday: text('birthday'),
+		/** The GiftDex account of this person: never sees this entry (surprise protection). */
+		linkedUserId: integer('linked_user_id').references(() => users.id, { onDelete: 'set null' }),
+		/** JSON array of category keys ("types") */
+		interests: text('interests').notNull().default('[]'),
+		/** JSON object, see PersonSizes */
+		sizes: text('sizes').notNull().default('{}'),
+		likes: text('likes'),
+		dislikes: text('dislikes'),
+		hasAlready: text('has_already'),
+		notes: text('notes'),
+		createdAt: text('created_at').notNull().default(now),
+		updatedAt: text('updated_at').notNull().default(now)
+	},
+	(t) => [index('persons_owner').on(t.ownerId)]
+);
+
+export const personShares = sqliteTable(
+	'person_shares',
+	{
+		personId: integer('person_id')
+			.notNull()
+			.references(() => persons.id, { onDelete: 'cascade' }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		role: text('role', { enum: ['view', 'edit'] }).notNull(),
+		createdAt: text('created_at').notNull().default(now)
+	},
+	(t) => [
+		primaryKey({ columns: [t.personId, t.userId] }),
+		index('person_shares_user').on(t.userId),
+		check('person_shares_role', sql`${t.role} in ('view', 'edit')`)
+	]
+);
+
+export const ideas = sqliteTable(
+	'ideas',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		personId: integer('person_id')
+			.notNull()
+			.references(() => persons.id, { onDelete: 'cascade' }),
+		createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+		title: text('title').notNull(),
+		description: text('description'),
+		url: text('url'),
+		site: text('site'),
+		image: text('image'),
+		priceCents: integer('price_cents'),
+		currency: text('currency').notNull().default('CHF'),
+		occasion: text('occasion'),
+		category: text('category').notNull().default('other'),
+		status: text('status', { enum: ['idea', 'reserved', 'bought', 'gifted'] })
+			.notNull()
+			.default('idea'),
+		statusBy: integer('status_by').references(() => users.id, { onDelete: 'set null' }),
+		statusAt: text('status_at'),
+		/** "YYYY-MM-DD", set when status is gifted */
+		giftedOn: text('gifted_on'),
+		createdAt: text('created_at').notNull().default(now),
+		updatedAt: text('updated_at').notNull().default(now)
+	},
+	(t) => [
+		index('ideas_person').on(t.personId),
+		check('ideas_status', sql`${t.status} in ('idea', 'reserved', 'bought', 'gifted')`)
+	]
+);
+
+/** One rating (1-5) per user and idea. */
+export const ratings = sqliteTable(
+	'ratings',
+	{
+		ideaId: integer('idea_id')
+			.notNull()
+			.references(() => ideas.id, { onDelete: 'cascade' }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		value: integer('value').notNull(),
+		createdAt: text('created_at').notNull().default(now)
+	},
+	(t) => [
+		primaryKey({ columns: [t.ideaId, t.userId] }),
+		check('ratings_value', sql`${t.value} between 1 and 5`)
+	]
+);
+
+/** Favorites are personal: everyone marks their own. */
+export const favorites = sqliteTable(
+	'favorites',
+	{
+		ideaId: integer('idea_id')
+			.notNull()
+			.references(() => ideas.id, { onDelete: 'cascade' }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		createdAt: text('created_at').notNull().default(now)
+	},
+	(t) => [primaryKey({ columns: [t.ideaId, t.userId] })]
+);
+
+export const comments = sqliteTable(
+	'comments',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		ideaId: integer('idea_id')
+			.notNull()
+			.references(() => ideas.id, { onDelete: 'cascade' }),
+		userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+		body: text('body').notNull(),
+		createdAt: text('created_at').notNull().default(now)
+	},
+	(t) => [index('comments_idea').on(t.ideaId)]
+);
+
+/** Stored images (uploads and link previews). Unused ones are removed after a day. */
+export const images = sqliteTable('images', {
+	name: text('name').primaryKey(),
+	uploadedBy: integer('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+	createdAt: text('created_at').notNull().default(now)
+});
+
+export type User = typeof users.$inferSelect;
+export type Person = typeof persons.$inferSelect;
+export type Idea = typeof ideas.$inferSelect;
+export type Role = 'owner' | 'edit' | 'view';
+export type IdeaStatus = Idea['status'];
+
+export interface PersonSizes {
+	top?: string;
+	bottom?: string;
+	shoes?: string;
+	ring?: string;
+	other?: string;
+}

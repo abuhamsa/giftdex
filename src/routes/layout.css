@@ -1,0 +1,170 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/nunito';
+@import '@fontsource/silkscreen/400.css';
+
+@theme {
+	--font-sans: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+	--font-pixel: 'Silkscreen', ui-monospace, monospace;
+
+	/* dex shell */
+	--color-dex-50: #fff1f3;
+	--color-dex-100: #ffe0e5;
+	--color-dex-200: #ffc2cc;
+	--color-dex-300: #ff94a5;
+	--color-dex-400: #f86a80;
+	--color-dex-500: #ef4b5f;
+	--color-dex-600: #d6334a;
+	--color-dex-700: #b0253b;
+	--color-dex-800: #8a1f31;
+
+	/* text / lines */
+	--color-ink-50: #f7f5fb;
+	--color-ink-100: #eeebf5;
+	--color-ink-200: #ddd8ea;
+	--color-ink-300: #c1bad6;
+	--color-ink-400: #958cb2;
+	--color-ink-500: #6f6690;
+	--color-ink-600: #554d74;
+	--color-ink-700: #423b5e;
+	--color-ink-800: #2d2843;
+	--color-ink-900: #1e1a2f;
+	--color-ink-950: #14111f;
+
+	--color-mint-100: #dcfbef;
+	--color-mint-200: #b7f4dc;
+	--color-mint-300: #87e9c3;
+	--color-mint-500: #2fc492;
+	--color-mint-900: #0f5440;
+
+	--color-cream: #fff9f2;
+	--color-lens: #4fb4ff;
+
+	--radius-blob: 1.75rem;
+	--shadow-soft: 0 2px 0 rgb(30 26 47 / 0.06), 0 8px 24px -8px rgb(30 26 47 / 0.18);
+	--shadow-pop: 0 4px 0 rgb(30 26 47 / 0.12);
+}
+
+@layer base {
+	html {
+		background: var(--color-dex-500);
+	}
+	body {
+		@apply min-h-dvh bg-cream font-sans text-ink-800 antialiased dark:bg-ink-950 dark:text-ink-100;
+	}
+	:focus-visible {
+		@apply outline-3 outline-offset-2 outline-lens;
+	}
+	::selection {
+		@apply bg-dex-200 text-ink-900;
+	}
+}
+
+@utility card {
+	@apply rounded-blob bg-white shadow-soft ring-1 ring-ink-100 dark:bg-ink-900 dark:ring-ink-800;
+}
+@utility btn {
+	@apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold shadow-pop transition select-none active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+	@apply btn bg-dex-500 text-white hover:bg-dex-600;
+}
+@utility btn-soft {
+	@apply btn bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50 dark:bg-ink-800 dark:text-ink-100 dark:ring-ink-700 dark:hover:bg-ink-700;
+}
+@utility btn-ghost {
+	@apply inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-ink-500 transition hover:bg-ink-100 hover:text-ink-800 dark:text-ink-300 dark:hover:bg-ink-800 dark:hover:text-white;
+}
+@utility btn-danger {
+	@apply btn bg-white text-dex-600 ring-1 ring-dex-200 hover:bg-dex-50 dark:bg-ink-800 dark:ring-dex-800;
+}
+@utility input {
+	@apply w-full rounded-2xl border-0 bg-ink-50 px-4 py-2.5 text-ink-800 ring-2 ring-transparent transition placeholder:text-ink-300 focus:bg-white focus:ring-dex-300 focus:outline-none dark:bg-ink-800 dark:text-ink-100 dark:placeholder:text-ink-500 dark:focus:bg-ink-800 dark:focus:ring-dex-500;
+}
+@utility label {
+	@apply mb-1 block text-sm font-bold text-ink-600 dark:text-ink-300;
+}
+@utility chip {
+	@apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap;
+}
+@utility pixel {
+	@apply font-pixel tracking-wide;
+}
+@utility field-error {
+	@apply mt-1 text-sm font-semibold text-dex-600 dark:text-dex-300;
+}
+
+@keyframes lens-pulse {
+	0%,
+	100% {
+		box-shadow:
+			0 0 0 4px #fff,
+			0 0 0 7px rgb(30 26 47 / 0.25),
+			0 0 0 0 rgb(79 180 255 / 0.6);
+	}
+	50% {
+		box-shadow:
+			0 0 0 4px #fff,
+			0 0 0 7px rgb(30 26 47 / 0.25),
+			0 0 18px 6px rgb(79 180 255 / 0.75);
+	}
+}
+
+@keyframes wiggle {
+	0%,
+	100% {
+		transform: rotate(0);
+	}
+	25% {
+		transform: rotate(-6deg);
+	}
+	75% {
+		transform: rotate(6deg);
+	}
+}
+
+@keyframes pop-in {
+	from {
+		transform: scale(0.6);
+		opacity: 0;
+	}
+	to {
+		transform: scale(1);
+		opacity: 1;
+	}
+}
+
+@keyframes confetti-fall {
+	from {
+		transform: translateY(-20vh) rotate(0);
+		opacity: 1;
+	}
+	to {
+		transform: translateY(110vh) rotate(720deg);
+		opacity: 0.8;
+	}
+}
+
+.lens {
+	animation: lens-pulse 3s ease-in-out infinite;
+}
+.lens-busy {
+	animation-duration: 0.6s;
+}
+.wiggle:hover {
+	animation: wiggle 0.4s ease-in-out;
+}
+.pop-in {
+	animation: pop-in 0.25s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+.confetti-piece {
+	animation: confetti-fall 1.8s ease-in forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.lens,
+	.wiggle:hover,
+	.pop-in,
+	.confetti-piece {
+		animation: none;
+	}
+}

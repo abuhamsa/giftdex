@@ -1,0 +1,51 @@
+# Checks, unit and E2E tests, then build and deploy via the reusable workflow
+# https://github.com/abuhamsa/workflows (build-deploy).
+#
+# - Pull requests: checks + tests + image build, nothing is pushed.
+# - Push to main:  next patch release (v1.0.0 -> v1.0.1). Image ghcr.io/abuhamsa/giftdex gets
+#                  1.0.1, 1.0, 1 and sha-<commit>; riftbase stacks/giftdex is bumped.
+# - "#minor" / "#major" in the commit message (merged PR: in the PR title) for bigger bumps.
+#
+# The version is shown in the footer (APP_VERSION).
+name: build-deploy
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+# Runs of one ref must not overlap, or two of them would compute the same version.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write # release tags
+  packages: write # push to ghcr.io
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-fund --no-audit
+      - run: npm run check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  build-deploy:
+    needs: [checks]
+    uses: abuhamsa/workflows/.github/workflows/build-deploy.yml@main
+    secrets:
+      GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
