@@ -2,14 +2,15 @@
 	import type { LayoutProps } from './$types';
 	import './layout.css';
 	import { navigating, page } from '$app/state';
-	import { Search, Sparkles, BookOpen } from '@lucide/svelte';
+	import { Search, Sparkles, Bookmark, BookOpen } from '@lucide/svelte';
 
 	let { data, children }: LayoutProps = $props();
 	const busy = $derived(!!navigating.to);
 	let q = $state(page.url.pathname === '/search' ? (page.url.searchParams.get('q') ?? '') : '');
 	const nav = [
 		{ href: '/', label: 'Dex', icon: BookOpen },
-		{ href: '/ideas', label: 'Alle Ideen', icon: Sparkles }
+		{ href: '/ideas', label: 'Alle Ideen', icon: Sparkles },
+		{ href: '/lesezeichen', label: 'Lesezeichen', icon: Bookmark }
 	];
 	const active = (href: string) =>
 		href === '/'

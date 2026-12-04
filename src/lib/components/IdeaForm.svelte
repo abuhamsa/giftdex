@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { CATEGORIES, OCCASIONS, formatPrice } from '#lib/catalog.ts';
 	import { titleFromUrl } from '#lib/links.ts';
 	import { centsToInput } from '#lib/price.ts';
 	import type { IdeaView } from '#lib/server/ideas.ts';
+	import type { Prefill } from '#lib/server/prefill.ts';
 	import IdeaThumb from './IdeaThumb.svelte';
 	import { ImagePlus, LoaderCircle, Sparkles, X } from '@lucide/svelte';
 
@@ -15,7 +16,8 @@
 		errors = {},
 		submitLabel,
 		cancelHref,
-		action = undefined
+		action = undefined,
+		prefill = null
 	}: {
 		idea?: IdeaView | null;
 		values?: Values | null;
@@ -23,18 +25,20 @@
 		submitLabel: string;
 		cancelHref: string;
 		action?: string;
+		/** handed over by the bookmarklet or the share menu */
+		prefill?: Prefill | null;
 	} = $props();
 
 	// The fields start from the saved idea (or the values sent back after an error) and are then
 	// owned by this form.
-	const start = untrack(() => ({ idea, values }));
+	const start = untrack(() => ({ idea, values, prefill: values ? null : prefill }));
 	const v = (key: string, fallback: string | number | null | undefined = '') =>
 		start.values ? String(start.values[key] ?? '') : String(fallback ?? '');
 
-	let url = $state(v('url', start.idea?.url));
-	let title = $state(v('title', start.idea?.title));
+	let url = $state(v('url', start.idea?.url ?? start.prefill?.url));
+	let title = $state(v('title', start.idea?.title ?? start.prefill?.title));
 	let description = $state(v('description', start.idea?.description));
-	let price = $state(v('price', centsToInput(start.idea?.priceCents)));
+	let price = $state(v('price', centsToInput(start.idea?.priceCents ?? start.prefill?.priceCents)));
 	let image = $state(v('image', start.idea?.image));
 	let category = $state(v('category', start.idea?.category ?? 'other'));
 	let occasion = $state(v('occasion', start.idea?.occasion));
@@ -112,6 +116,37 @@
 			notice = 'Der Link konnte nicht geladen werden.';
 		} finally {
 			loading = false;
+		}
+	}
+
+	/** Values from the bookmarklet: load its picture; ask the shop only for what is still missing. */
+	onMount(() => {
+		const p = start.prefill;
+		if (!p) return;
+		const filled = [p.title && 'Titel', p.priceCents != null && 'Preis'].filter(Boolean);
+		notice = filled.length ? `✨ Aus dem Shop übernommen: ${filled.join(', ')}` : '';
+		if (p.url && (!p.title || p.priceCents == null) && !p.imageUrl) void loadPreview();
+		else lastFetched = url.trim();
+		if (p.imageUrl) void loadImage(p.imageUrl);
+	});
+
+	async function loadImage(src: string) {
+		uploading = true;
+		try {
+			const res = await fetch('/api/fetch-image', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ url: src })
+			});
+			const data = res.ok ? ((await res.json()) as UploadResponse) : null;
+			if (data?.image) {
+				image = data.image;
+				if (notice.startsWith('✨')) notice += ', Bild';
+			} else {
+				notice += `${notice ? '. ' : ''}Das Bild liess sich nicht laden: im Shop kopieren und hier mit Strg+V einfügen.`;
+			}
+		} finally {
+			uploading = false;
 		}
 	}
 
