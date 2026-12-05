@@ -130,7 +130,8 @@ export function parseIdea(fd: FormData): Parsed<IdeaInput> {
 			image: str(fd, 'image', 80),
 			priceCents,
 			occasion: occasion && occasion in OCCASION ? occasion : null,
-			category: category && category in CATEGORY ? category : 'other'
+			category: category && category in CATEGORY ? category : 'other',
+			giver: str(fd, 'giver', 60)
 		}
 	};
 }

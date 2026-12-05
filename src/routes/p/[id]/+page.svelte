@@ -11,7 +11,7 @@
 	import IdeaThumb from '#lib/components/IdeaThumb.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import TypeBadge from '#lib/components/TypeBadge.svelte';
-	import { Pencil, Plus, Share2 } from '@lucide/svelte';
+	import { Pencil, Share2 } from '@lucide/svelte';
 
 	let { data, form }: PageProps = $props();
 	const nextEvent = $derived(data.events.find((e) => e.next));
@@ -34,7 +34,7 @@
 			i.occasion &&
 				OCCASION[i.occasion] &&
 				`${OCCASION[i.occasion].emoji} ${OCCASION[i.occasion].label}`,
-			i.statusByName && `von ${i.statusByName.split(' ')[0]}`
+			(i.giver || i.statusByName) && `von ${i.giver ?? i.statusByName!.split(' ')[0]}`
 		]
 			.filter(Boolean)
 			.join(' · ');
@@ -148,11 +148,10 @@
 			</button>
 		{/each}
 	</div>
-	<a href="/p/{p.id}/new" class="ml-auto btn-primary"><Plus size={18} /> Idee</a>
 </div>
 
 {#if tab === 'ideas'}
-	<IdeaBrowser ideas={data.ideas} />
+	<IdeaBrowser ideas={data.ideas} addHref="/p/{p.id}/new" />
 {:else if tab === 'caught'}
 	{#if !gifted.length}
 		<div class="flex flex-col items-center gap-3 card p-10 text-center">

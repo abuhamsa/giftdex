@@ -97,6 +97,8 @@ export const ideas = sqliteTable(
 		currency: text('currency').notNull().default('CHF'),
 		occasion: text('occasion'),
 		category: text('category').notNull().default('other'),
+		/** who gives it (free text: not every giver uses GiftDex), e.g. "Oma" */
+		giver: text('giver'),
 		status: text('status', { enum: ['idea', 'reserved', 'bought', 'gifted'] })
 			.notNull()
 			.default('idea'),
