@@ -50,6 +50,14 @@
 					{occ.label}
 				</span>
 			{/if}
+			{#if idea.giver}
+				<span
+					class="chip bg-mint-100 text-mint-900 dark:bg-mint-900 dark:text-mint-100"
+					title="Schenkt: {idea.giver}"
+				>
+					🎁 {idea.giver}
+				</span>
+			{/if}
 			<Hearts avg={idea.avgRating} count={idea.ratingCount} />
 			{#if idea.commentCount}
 				<span class="text-xs font-bold text-ink-400">💬 {idea.commentCount}</span>

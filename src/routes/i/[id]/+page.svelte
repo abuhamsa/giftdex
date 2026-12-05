@@ -68,6 +68,11 @@
 						{occ.emoji}
 						{occ.label}
 					</span>{/if}
+				{#if i.giver}<span
+						class="chip bg-mint-100 text-mint-900 dark:bg-mint-900 dark:text-mint-100"
+					>
+						🎁 Schenkt: {i.giver}
+					</span>{/if}
 				{#if i.favoriteCount}<span class="chip bg-yellow-100 text-yellow-900">
 						⭐ {i.favoriteCount}× Favorit
 					</span>{/if}

@@ -34,6 +34,7 @@ export function ideaInput(title: string, extra: Partial<IdeaInput> = {}): IdeaIn
 		priceCents: null,
 		occasion: null,
 		category: 'other',
+		giver: null,
 		...extra
 	};
 }

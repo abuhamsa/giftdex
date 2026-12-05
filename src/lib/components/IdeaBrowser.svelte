@@ -7,9 +7,21 @@
 	import type { IdeaView } from '#lib/server/ideas.ts';
 	import IdeaCard from './IdeaCard.svelte';
 	import Mascot from './Mascot.svelte';
-	import { ArrowDownUp, Filter, LayoutGrid, X } from '@lucide/svelte';
+	import { ArrowDownUp, Filter, LayoutGrid, Plus, X } from '@lucide/svelte';
 
-	let { ideas, showPerson = false }: { ideas: IdeaView[]; showPerson?: boolean } = $props();
+	let {
+		ideas,
+		showPerson = false,
+		addHref = null
+	}: {
+		ideas: IdeaView[];
+		showPerson?: boolean;
+		/** shows a "new idea" tile at the start of the list */
+		addHref?: string | null;
+	} = $props();
+
+	/** filter value for ideas nobody gives yet */
+	const NO_GIVER = '-';
 
 	const q = page.url.searchParams;
 	let sort = $state(q.get('sort') ?? 'new');
@@ -18,6 +30,7 @@
 	let occasion = $state(q.get('occasion') ?? '');
 	let cat = $state(q.get('cat') ?? '');
 	let person = $state(q.get('person') ?? '');
+	let giver = $state(q.get('giver') ?? '');
 	let favOnly = $state(q.get('fav') === '1');
 	let maxPrice = $state(q.get('max') ?? '');
 	let showFilters = $state(
@@ -25,6 +38,7 @@
 			q.get('occasion') ||
 			q.get('cat') ||
 			q.get('person') ||
+			q.get('giver') ||
 			q.get('fav') ||
 			q.get('max') ||
 			(q.get('status') && q.get('status') !== 'open')
@@ -40,6 +54,7 @@
 				occasion,
 				cat,
 				person,
+				giver,
 				fav: favOnly ? '1' : '',
 				max: String(maxPrice ?? '')
 			},
@@ -52,6 +67,7 @@
 			(occasion ? 1 : 0) +
 			(cat ? 1 : 0) +
 			(person ? 1 : 0) +
+			(giver ? 1 : 0) +
 			(favOnly ? 1 : 0) +
 			(maxPrice ? 1 : 0)
 	);
@@ -61,6 +77,7 @@
 		occasion = '';
 		cat = '';
 		person = '';
+		giver = '';
 		favOnly = false;
 		maxPrice = '';
 	}
@@ -73,6 +90,8 @@
 			if (occasion && i.occasion !== occasion) return false;
 			if (cat && i.category !== cat) return false;
 			if (person && String(i.personId) !== person) return false;
+			if (giver === NO_GIVER && i.giver) return false;
+			if (giver && giver !== NO_GIVER && i.giver?.toLocaleLowerCase('de') !== giver) return false;
 			if (favOnly && !i.favorite) return false;
 			if (max !== null && (i.priceCents == null || i.priceCents > max)) return false;
 			return true;
@@ -88,6 +107,17 @@
 				name: i.personName
 			}))
 			.sort((a, b) => a.name.localeCompare(b.name, 'de'))
+	);
+
+	/** givers named on ideas in this list (case-insensitive), for filter and grouping */
+	const givers = $derived(
+		[
+			...new Map(
+				ideas.filter((i) => i.giver).map((i) => [i.giver!.toLocaleLowerCase('de'), i.giver!])
+			).entries()
+		]
+			.map(([key, label]) => ({ key, label }))
+			.sort((a, b) => a.label.localeCompare(b.label, 'de'))
 	);
 
 	const sorted = $derived.by(() => {
@@ -145,6 +175,9 @@
 			} else if (group === 'status') {
 				key = i.status;
 				label = `${STATUS[key].emoji} ${STATUS[key].label}`;
+			} else if (group === 'giver') {
+				key = i.giver?.toLocaleLowerCase('de') ?? '';
+				label = i.giver ? `🎁 ${i.giver}` : '🤷 Noch offen, wer schenkt';
 			} else if (group === 'category') {
 				key = i.category;
 				label = `${CATEGORY[key]?.emoji ?? '🎁'} ${CATEGORY[key]?.label ?? 'Sonstiges'}`;
@@ -152,7 +185,8 @@
 				key = String(i.personId);
 				label = `${i.personEmoji} ${i.personName}`;
 			}
-			if (!map.has(key)) map.set(key, { key, label, sortKey: i.personName, items: [] });
+			const sortKey = group === 'giver' ? (key ? `0${key}` : '1') : i.personName;
+			if (!map.has(key)) map.set(key, { key, label, sortKey, items: [] });
 			map.get(key)!.items.push(i);
 		}
 		const list = [...map.values()];
@@ -163,13 +197,18 @@
 </script>
 
 <div class="mb-5 flex flex-wrap items-center gap-2">
+	<!-- phone: sort and group share the first row -->
 	<label
-		class="flex items-center gap-1.5 rounded-full bg-white py-1 pr-1 pl-3 text-sm font-bold text-ink-500 shadow-pop ring-1 ring-ink-200 dark:bg-ink-800 dark:ring-ink-700"
+		class="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white py-1 pr-1 pl-2 text-sm font-bold text-ink-500 shadow-pop ring-1 ring-ink-200 sm:flex-none sm:pl-3 dark:bg-ink-800 dark:ring-ink-700"
 	>
-		<ArrowDownUp size={16} aria-hidden="true" /><span class="sr-only">Sortieren</span>
+		<ArrowDownUp size={16} aria-hidden="true" class="hidden shrink-0 sm:block" /><span
+			class="sr-only"
+		>
+			Sortieren
+		</span>
 		<select
 			bind:value={sort}
-			class="cursor-pointer rounded-full border-0 bg-transparent py-1 pr-8 pl-1 text-sm font-bold text-ink-700 focus:ring-0 dark:text-ink-100"
+			class="w-full min-w-0 cursor-pointer truncate rounded-full border-0 bg-transparent py-1 pr-7 pl-1 text-sm font-bold text-ink-700 focus:ring-0 dark:text-ink-100"
 		>
 			<option value="new">Neueste zuerst</option>
 			<option value="old">Älteste zuerst</option>
@@ -181,20 +220,26 @@
 		</select>
 	</label>
 	<label
-		class="flex items-center gap-1.5 rounded-full bg-white py-1 pr-1 pl-3 text-sm font-bold text-ink-500 shadow-pop ring-1 ring-ink-200 dark:bg-ink-800 dark:ring-ink-700"
+		class="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white py-1 pr-1 pl-2 text-sm font-bold text-ink-500 shadow-pop ring-1 ring-ink-200 sm:flex-none sm:pl-3 dark:bg-ink-800 dark:ring-ink-700"
 	>
-		<LayoutGrid size={16} aria-hidden="true" /><span class="sr-only">Gruppieren</span>
+		<LayoutGrid size={16} aria-hidden="true" class="hidden shrink-0 sm:block" /><span
+			class="sr-only"
+		>
+			Gruppieren
+		</span>
 		<select
 			bind:value={group}
-			class="cursor-pointer rounded-full border-0 bg-transparent py-1 pr-8 pl-1 text-sm font-bold text-ink-700 focus:ring-0 dark:text-ink-100"
+			class="w-full min-w-0 cursor-pointer truncate rounded-full border-0 bg-transparent py-1 pr-7 pl-1 text-sm font-bold text-ink-700 focus:ring-0 dark:text-ink-100"
 		>
 			<option value="none">Nicht gruppiert</option>
 			<option value="occasion">Nach Anlass</option>
 			<option value="status">Nach Status</option>
 			<option value="category">Nach Kategorie</option>
+			<option value="giver">Nach Schenkenden</option>
 			{#if showPerson}<option value="person">Nach Person</option>{/if}
 		</select>
 	</label>
+	<div class="h-0 basis-full sm:hidden" aria-hidden="true"></div>
 	<button
 		type="button"
 		class="btn-soft"
@@ -214,17 +259,13 @@
 		aria-pressed={favOnly}
 		onclick={() => (favOnly = !favOnly)}
 	>
-		⭐ Meine Favoriten
+		⭐ <span class="sm:hidden">Favoriten</span><span class="hidden sm:inline">Meine Favoriten</span>
 	</button>
 	<span class="ml-auto pixel text-xs text-ink-400">{filtered.length} / {ideas.length}</span>
 </div>
 
 {#if showFilters}
-	<div
-		class="mb-6 grid gap-4 card p-4 sm:grid-cols-2 {showPerson
-			? 'lg:grid-cols-5'
-			: 'lg:grid-cols-4'}"
-	>
+	<div class="mb-6 grid gap-4 card p-4 sm:grid-cols-2 lg:grid-cols-3">
 		{#if showPerson}
 			<div>
 				<label class="label" for="f-person">Person</label>
@@ -240,6 +281,14 @@
 				<option value="open">Offen (ohne Verschenkte)</option>
 				<option value="all">Alle</option>
 				{#each STATUSES as s (s.key)}<option value={s.key}>{s.emoji} {s.label}</option>{/each}
+			</select>
+		</div>
+		<div>
+			<label class="label" for="f-giver">Wer schenkt</label>
+			<select id="f-giver" class="input" bind:value={giver}>
+				<option value="">Alle</option>
+				<option value={NO_GIVER}>🤷 Noch offen</option>
+				{#each givers as g (g.key)}<option value={g.key}>🎁 {g.label}</option>{/each}
 			</select>
 		</div>
 		<div>
@@ -270,7 +319,7 @@
 			/>
 		</div>
 		{#if activeFilters}
-			<div class="sm:col-span-2 {showPerson ? 'lg:col-span-5' : 'lg:col-span-4'}">
+			<div class="sm:col-span-2 lg:col-span-3">
 				<button type="button" class="btn-ghost" onclick={resetFilters}>
 					<X size={16} /> Filter zurücksetzen
 				</button>
@@ -287,10 +336,12 @@
 		</p>
 		{#if ideas.length && activeFilters}
 			<button type="button" class="btn-soft" onclick={resetFilters}>Filter zurücksetzen</button>
+		{:else if addHref}
+			<a href={addHref} class="btn-primary"><Plus size={18} /> Erste Idee erfassen</a>
 		{/if}
 	</div>
 {:else}
-	{#each groups as g (g.key)}
+	{#each groups as g, n (g.key)}
 		<section class="mb-8">
 			{#if g.label}
 				<h2 class="mb-3 flex items-center gap-2 text-lg font-black text-ink-700 dark:text-ink-100">
@@ -298,6 +349,19 @@
 				</h2>
 			{/if}
 			<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+				{#if addHref && n === 0}
+					<a
+						href={addHref}
+						class="group flex min-h-48 flex-col items-center justify-center gap-2 rounded-blob border-3 border-dashed border-ink-200 p-4 text-center font-extrabold text-ink-400 transition hover:-translate-y-1 hover:border-dex-400 hover:bg-dex-50 hover:text-dex-600 dark:border-ink-700 dark:hover:bg-ink-900"
+					>
+						<span
+							class="grid h-12 w-12 place-items-center rounded-full bg-dex-500 text-white shadow-pop transition group-hover:scale-110"
+						>
+							<Plus size={26} strokeWidth={3} aria-hidden="true" />
+						</span>
+						Neue Idee
+					</a>
+				{/if}
 				{#each g.items as idea (idea.id)}
 					<IdeaCard {idea} {showPerson} />
 				{/each}

@@ -61,16 +61,39 @@ test('collect, share, rate, reserve, gift and search', async ({ browser }) => {
 		['Gartenschere', '', '', 'tools']
 	];
 	for (const [title, price, occasion, category] of ideas) {
-		await jana.getByRole('link', { name: 'Idee', exact: true }).click();
+		// empty list: a button; afterwards the "new idea" tile in front of the cards
+		await jana.getByRole('link', { name: /^(Erste Idee erfassen|Neue Idee)$/ }).click();
 		await jana.getByLabel('Was ist es? *').fill(title);
 		if (price) await jana.getByLabel('Preis (CHF)').fill(price);
 		if (occasion) await jana.getByLabel('Anlass').selectOption(occasion);
+		if (title === 'Orchidee Phalaenopsis') await jana.getByLabel('🎁 Wer schenkt es?').fill('Oma');
 		await jana.locator(`label:has(input[name="category"][value="${category}"])`).click();
 		if (title.startsWith('Krimi')) await shot(jana, '03-idea-form');
 		await jana.getByRole('button', { name: 'Idee speichern' }).click();
 		await expect(jana).toHaveURL(/\/p\/1$/);
 	}
 	await expect(jana.getByRole('heading', { level: 3 })).toHaveCount(4);
+
+	// who gives what: suggestions in the form, chip on the card, grouping and filter
+	await jana.getByRole('link', { name: 'Gartenschere' }).click();
+	await jana.getByRole('link', { name: 'Bearbeiten' }).click();
+	await jana.getByRole('button', { name: 'Oma', exact: true }).click();
+	await expect(jana.getByLabel('🎁 Wer schenkt es?')).toHaveValue('Oma');
+	await jana.getByLabel('🎁 Wer schenkt es?').fill('Wir');
+	await jana.getByRole('button', { name: 'Speichern' }).click();
+	await expect(jana.getByText('🎁 Schenkt: Wir')).toBeVisible();
+	await jana.goto('/p/1?group=giver');
+	await expect(jana.getByRole('heading', { level: 2 })).toHaveText([
+		/^🎁 Oma\s*1$/,
+		/^🎁 Wir\s*1$/,
+		/^🤷 Noch offen, wer schenkt\s*2$/
+	]);
+	await shot(jana, '03b-givers');
+	await jana.goto('/p/1');
+	await jana.getByRole('button', { name: 'Filter' }).click();
+	await jana.getByLabel('Wer schenkt').selectOption('-');
+	await expect(jana.getByRole('heading', { level: 3 })).toHaveCount(2);
+	await jana.getByRole('button', { name: 'Filter zurücksetzen' }).click();
 
 	// share with Tom (view) and protect from Mama
 	await jana.getByRole('link', { name: 'Teilen' }).click();
@@ -149,7 +172,7 @@ test('collect, share, rate, reserve, gift and search', async ({ browser }) => {
 
 	// dex overview + mobile
 	await jana.goto('/');
-	await expect(jana.getByText('🎂 Mama in 20 Tagen').or(jana.getByText(/🎂 Mama/))).toBeVisible();
+	await expect(jana.getByText(/🎂 .* · wird \d+/)).toBeVisible();
 	await shot(jana, '11-dex');
 	const mobile = await as(browser, 'jana', 'Jana Müller', true);
 	await mobile.goto('/p/1');

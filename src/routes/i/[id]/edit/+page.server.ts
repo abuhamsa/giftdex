@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { formValues, parseIdea } from '#lib/server/forms.ts';
 import { guarded, idParam } from '#lib/server/http.ts';
-import { canEditIdea, getIdea, updateIdea } from '#lib/server/ideas.ts';
+import { canEditIdea, getIdea, giverSuggestions, updateIdea } from '#lib/server/ideas.ts';
 import { deleteImage, mayAttach } from '#lib/server/images.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -9,7 +9,7 @@ export const load: PageServerLoad = ({ params, locals }) => {
 	const idea = getIdea(locals.user.id, idParam(params.id));
 	if (!idea) error(404, 'Nicht gefunden');
 	if (!canEditIdea(locals.user.id, idea)) error(403, 'Keine Berechtigung');
-	return { idea };
+	return { idea, givers: giverSuggestions(locals.user.id, idea.personId) };
 };
 
 export const actions: Actions = {

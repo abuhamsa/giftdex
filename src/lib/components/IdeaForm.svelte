@@ -17,7 +17,8 @@
 		submitLabel,
 		cancelHref,
 		action = undefined,
-		prefill = null
+		prefill = null,
+		givers = []
 	}: {
 		idea?: IdeaView | null;
 		values?: Values | null;
@@ -27,6 +28,8 @@
 		action?: string;
 		/** handed over by the bookmarklet or the share menu */
 		prefill?: Prefill | null;
+		/** names to suggest for "who gives it" */
+		givers?: string[];
 	} = $props();
 
 	// The fields start from the saved idea (or the values sent back after an error) and are then
@@ -42,6 +45,7 @@
 	let image = $state(v('image', start.idea?.image));
 	let category = $state(v('category', start.idea?.category ?? 'other'));
 	let occasion = $state(v('occasion', start.idea?.occasion));
+	let giver = $state(v('giver', start.idea?.giver));
 	let loading = $state(false);
 	let uploading = $state(false);
 	let saving = $state(false);
@@ -275,6 +279,38 @@
 						{#each OCCASIONS as o (o.key)}<option value={o.key}>{o.emoji} {o.label}</option>{/each}
 					</select>
 				</div>
+			</div>
+			<div>
+				<label class="label" for="giver">🎁 Wer schenkt es?</label>
+				<input
+					id="giver"
+					name="giver"
+					class="input"
+					maxlength="60"
+					list="giver-list"
+					placeholder="z. B. Oma, Gotti, wir (leer lassen, wenn noch offen)"
+					bind:value={giver}
+					autocomplete="off"
+				/>
+				<datalist id="giver-list">
+					{#each givers as g (g)}<option value={g}></option>{/each}
+				</datalist>
+				{#if givers.length}
+					<div class="mt-2 flex flex-wrap gap-1.5">
+						{#each givers.slice(0, 8) as g (g)}
+							<button
+								type="button"
+								class="chip cursor-pointer px-2.5 py-1 text-xs transition {giver === g
+									? 'bg-dex-500 text-white'
+									: 'bg-ink-100 text-ink-600 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-200'}"
+								aria-pressed={giver === g}
+								onclick={() => (giver = giver === g ? '' : g)}
+							>
+								{g}
+							</button>
+						{/each}
+					</div>
+				{/if}
 			</div>
 			<div>
 				<label class="label" for="description">Notiz</label>

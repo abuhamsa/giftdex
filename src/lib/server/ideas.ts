@@ -1,7 +1,7 @@
 import { CAN_SEE, ROLE, AccessError, canEdit, requireRole } from './access';
 import { sqlite } from './db';
 import type { IdeaStatus, Role } from './db/schema';
-import { personRole } from './persons';
+import { listMembers, personRole } from './persons';
 import { CATEGORY, OCCASION } from '../catalog';
 import { todayIso } from '../dates';
 
@@ -20,6 +20,7 @@ export interface IdeaView {
 	currency: string;
 	occasion: string | null;
 	category: string;
+	giver: string | null;
 	status: IdeaStatus;
 	statusBy: number | null;
 	statusByName: string | null;
@@ -46,12 +47,13 @@ export interface IdeaInput {
 	priceCents: number | null;
 	occasion: string | null;
 	category: string;
+	giver: string | null;
 }
 
 const COLUMNS = `
 	i.id, i.person_id AS personId, p.name AS personName, p.emoji AS personEmoji, p.color AS personColor,
 	i.title, i.description, i.url, i.site, i.image, i.price_cents AS priceCents, i.currency,
-	i.occasion, i.category, i.status, i.status_by AS statusBy, su.name AS statusByName,
+	i.occasion, i.category, i.giver, i.status, i.status_by AS statusBy, su.name AS statusByName,
 	i.status_at AS statusAt, i.gifted_on AS giftedOn, i.created_at AS createdAt,
 	i.created_by AS createdBy, cu.name AS createdByName,
 	(SELECT AVG(r.value) FROM ratings r WHERE r.idea_id = i.id) AS avgRating,
@@ -104,12 +106,36 @@ export function createIdea(uid: number, personId: number, input: IdeaInput): num
 	const row = sqlite()
 		.prepare(
 			`INSERT INTO ideas (person_id, created_by, title, description, url, site, image, price_cents,
-			   occasion, category)
+			   occasion, category, giver)
 			 VALUES (@personId, @uid, @title, @description, @url, @site, @image, @priceCents,
-			   @occasion, @category) RETURNING id`
+			   @occasion, @category, @giver) RETURNING id`
 		)
 		.get({ uid, personId, ...normalize(input) }) as { id: number };
 	return row.id;
+}
+
+/**
+ * Names for the "who gives it" field: everyone who shares this person, then givers already used
+ * on ideas the user can see (most used first). Free text, so givers need no GiftDex account.
+ */
+export function giverSuggestions(uid: number, personId: number): string[] {
+	const used = sqlite()
+		.prepare(
+			`SELECT i.giver AS name FROM ideas i JOIN persons p ON p.id = i.person_id
+			 WHERE i.giver IS NOT NULL AND ${CAN_SEE}
+			 GROUP BY i.giver ORDER BY MAX(p.id = @personId) DESC, COUNT(*) DESC, i.giver LIMIT 30`
+		)
+		.all({ uid, personId }) as { name: string }[];
+	const members = personRole(uid, personId)
+		? listMembers(personId).map((m) => m.name.split(' ')[0] || m.name)
+		: [];
+	const seen = new Set<string>();
+	return [...members, ...used.map((u) => u.name)].filter((n) => {
+		const k = n.toLocaleLowerCase('de');
+		if (!n || seen.has(k)) return false;
+		seen.add(k);
+		return true;
+	});
 }
 
 /** Editors edit every idea; viewers only their own. */
@@ -125,6 +151,7 @@ export function updateIdea(uid: number, id: number, input: IdeaInput): string | 
 		.prepare(
 			`UPDATE ideas SET title = @title, description = @description, url = @url, site = @site,
 			   image = @image, price_cents = @priceCents, occasion = @occasion, category = @category,
+			   giver = @giver,
 			   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 			 WHERE id = @id`
 		)

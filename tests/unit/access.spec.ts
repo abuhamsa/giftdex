@@ -5,6 +5,7 @@ import {
 	createIdea,
 	deleteIdea,
 	getIdea,
+	giverSuggestions,
 	listIdeas,
 	rate,
 	setFavorite,
@@ -144,5 +145,26 @@ describe('status', () => {
 		expect(getIdea(jana.id, iid)).toMatchObject({ status: 'gifted', giftedOn: '2026-12-24' });
 		setStatus(jana.id, iid, 'idea');
 		expect(getIdea(jana.id, iid)).toMatchObject({ status: 'idea', giftedOn: null, statusBy: null });
+	});
+});
+
+describe('giver', () => {
+	it('is saved, searchable and suggested only to those who see the ideas', () => {
+		const { jana, tom, mama, stranger, pid, iid } = setup();
+		updateIdea(jana.id, iid, ideaInput('Kaffeemaschine', { giver: 'Oma Rösli' }));
+		expect(getIdea(jana.id, iid)?.giver).toBe('Oma Rösli');
+		expect(search(jana.id, 'rosli').map((h) => h.title)).toEqual(['Kaffeemaschine']);
+		const kid = createPerson(jana.id, personInput('Lena'));
+		createIdea(jana.id, kid, ideaInput('Velo', { giver: 'Gotti' }));
+		createIdea(jana.id, kid, ideaInput('Helm', { giver: 'gotti' }));
+		setShare(jana.id, kid, tom.id, 'view');
+		// members first, then givers of this person, then the others; no duplicates by case
+		expect(giverSuggestions(jana.id, kid)).toEqual(['Jana', 'Tom', 'Gotti', 'Oma Rösli']);
+		// Tom only sees Lena's ideas, not Mama's
+		expect(giverSuggestions(tom.id, kid)).toEqual(['Jana', 'Tom', 'Gotti']);
+		expect(giverSuggestions(stranger.id, pid)).toEqual([]);
+		// surprise protection: Mama's own account learns nothing
+		setLinkedUser(jana.id, pid, mama.id);
+		expect(giverSuggestions(mama.id, pid)).toEqual([]);
 	});
 });
