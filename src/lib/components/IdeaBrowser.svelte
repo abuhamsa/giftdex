@@ -197,13 +197,18 @@
 </script>
 
 <div class="mb-5 flex flex-wrap items-center gap-2">
+	<!-- phone: sort and group share the first row -->
 	<label
-		class="flex items-center gap-1.5 rounded-full bg-white py-1 pr-1 pl-3 text-sm font-bold text-ink-500 shadow-pop ring-1 ring-ink-200 dark:bg-ink-800 dark:ring-ink-700"
+		class="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white py-1 pr-1 pl-2 text-sm font-bold text-ink-500 shadow-pop ring-1 ring-ink-200 sm:flex-none sm:pl-3 dark:bg-ink-800 dark:ring-ink-700"
 	>
-		<ArrowDownUp size={16} aria-hidden="true" /><span class="sr-only">Sortieren</span>
+		<ArrowDownUp size={16} aria-hidden="true" class="hidden shrink-0 sm:block" /><span
+			class="sr-only"
+		>
+			Sortieren
+		</span>
 		<select
 			bind:value={sort}
-			class="cursor-pointer rounded-full border-0 bg-transparent py-1 pr-8 pl-1 text-sm font-bold text-ink-700 focus:ring-0 dark:text-ink-100"
+			class="w-full min-w-0 cursor-pointer truncate rounded-full border-0 bg-transparent py-1 pr-7 pl-1 text-sm font-bold text-ink-700 focus:ring-0 dark:text-ink-100"
 		>
 			<option value="new">Neueste zuerst</option>
 			<option value="old">Älteste zuerst</option>
@@ -215,12 +220,16 @@
 		</select>
 	</label>
 	<label
-		class="flex items-center gap-1.5 rounded-full bg-white py-1 pr-1 pl-3 text-sm font-bold text-ink-500 shadow-pop ring-1 ring-ink-200 dark:bg-ink-800 dark:ring-ink-700"
+		class="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white py-1 pr-1 pl-2 text-sm font-bold text-ink-500 shadow-pop ring-1 ring-ink-200 sm:flex-none sm:pl-3 dark:bg-ink-800 dark:ring-ink-700"
 	>
-		<LayoutGrid size={16} aria-hidden="true" /><span class="sr-only">Gruppieren</span>
+		<LayoutGrid size={16} aria-hidden="true" class="hidden shrink-0 sm:block" /><span
+			class="sr-only"
+		>
+			Gruppieren
+		</span>
 		<select
 			bind:value={group}
-			class="cursor-pointer rounded-full border-0 bg-transparent py-1 pr-8 pl-1 text-sm font-bold text-ink-700 focus:ring-0 dark:text-ink-100"
+			class="w-full min-w-0 cursor-pointer truncate rounded-full border-0 bg-transparent py-1 pr-7 pl-1 text-sm font-bold text-ink-700 focus:ring-0 dark:text-ink-100"
 		>
 			<option value="none">Nicht gruppiert</option>
 			<option value="occasion">Nach Anlass</option>
@@ -230,6 +239,7 @@
 			{#if showPerson}<option value="person">Nach Person</option>{/if}
 		</select>
 	</label>
+	<div class="h-0 basis-full sm:hidden" aria-hidden="true"></div>
 	<button
 		type="button"
 		class="btn-soft"
@@ -249,7 +259,7 @@
 		aria-pressed={favOnly}
 		onclick={() => (favOnly = !favOnly)}
 	>
-		⭐ Meine Favoriten
+		⭐ <span class="sm:hidden">Favoriten</span><span class="hidden sm:inline">Meine Favoriten</span>
 	</button>
 	<span class="ml-auto pixel text-xs text-ink-400">{filtered.length} / {ideas.length}</span>
 </div>

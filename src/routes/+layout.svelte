@@ -26,7 +26,10 @@
 		class="mx-auto flex min-h-dvh max-w-6xl flex-col overflow-hidden bg-cream shadow-2xl sm:min-h-[calc(100dvh-1.5rem)] sm:rounded-[2.25rem] sm:ring-4 sm:ring-dex-700/40 dark:bg-ink-950"
 	>
 		<!-- dex shell -->
-		<header class="relative bg-dex-500 px-4 pt-4 pb-5 text-white sm:px-6">
+		<!-- installed app (viewport-fit=cover): keep clear of the notch and the status bar -->
+		<header
+			class="relative bg-dex-500 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-5 text-white sm:px-6"
+		>
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
 				<!-- the big lens: quick way to a new idea -->
 				<a
@@ -125,7 +128,7 @@
 		</main>
 
 		<footer
-			class="flex items-center justify-between border-t-4 border-dashed border-ink-100 px-6 py-3 text-xs text-ink-400 dark:border-ink-800"
+			class="flex items-center justify-between border-t-4 border-dashed border-ink-100 px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-ink-400 dark:border-ink-800"
 		>
 			<span class="pixel">GiftDex v{data.version}</span>
 			<span>Mit 💖 gesammelt</span>
