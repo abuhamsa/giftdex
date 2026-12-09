@@ -1,4 +1,5 @@
 import { upsertUser } from '#lib/server/auth.ts';
+import { createEvent } from '#lib/server/events.ts';
 import type { PersonInput } from '#lib/server/persons.ts';
 import type { IdeaInput } from '#lib/server/ideas.ts';
 
@@ -32,9 +33,18 @@ export function ideaInput(title: string, extra: Partial<IdeaInput> = {}): IdeaIn
 		site: null,
 		image: null,
 		priceCents: null,
-		occasion: null,
 		category: 'other',
 		giver: null,
 		...extra
 	};
+}
+
+/** A dex entry (person + occasion) to collect ideas under. */
+export function entry(
+	uid: number,
+	personId: number,
+	occasion = 'anytime',
+	date: string | null = null
+) {
+	return createEvent(uid, personId, { occasion, title: null, date, yearly: true });
 }

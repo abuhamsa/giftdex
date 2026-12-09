@@ -66,6 +66,6 @@ export const actions: Actions = {
 		const idea = getIdea(locals.user.id, id);
 		const image = guarded(() => deleteIdea(locals.user.id, id));
 		deleteImage(image);
-		redirect(303, idea ? `/p/${idea.personId}` : '/');
+		redirect(303, idea ? `/a/${idea.eventId}` : '/');
 	}
 };

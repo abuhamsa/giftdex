@@ -3,7 +3,15 @@
 	// the settings are kept in the URL, so "back" and shared links show the same view.
 	import { page } from '$app/state';
 	import { setQuery } from '#lib/url.ts';
-	import { CATEGORIES, CATEGORY, OCCASION, OCCASIONS, STATUS, STATUSES } from '#lib/catalog.ts';
+	import {
+		CATEGORIES,
+		CATEGORY,
+		OCCASION,
+		OCCASIONS,
+		STATUS,
+		STATUSES,
+		occasionLabel
+	} from '#lib/catalog.ts';
 	import type { IdeaView } from '#lib/server/ideas.ts';
 	import IdeaCard from './IdeaCard.svelte';
 	import Mascot from './Mascot.svelte';
@@ -15,6 +23,7 @@
 		addHref = null
 	}: {
 		ideas: IdeaView[];
+		/** ideas of several entries: person and occasion on the cards, filters and groups for them */
 		showPerson?: boolean;
 		/** shows a "new idea" tile at the start of the list */
 		addHref?: string | null;
@@ -87,7 +96,7 @@
 		return ideas.filter((i) => {
 			if (status === 'open' && i.status === 'gifted') return false;
 			if (status !== 'open' && status !== 'all' && i.status !== status) return false;
-			if (occasion && i.occasion !== occasion) return false;
+			if (occasion && i.eventOccasion !== occasion) return false;
 			if (cat && i.category !== cat) return false;
 			if (person && String(i.personId) !== person) return false;
 			if (giver === NO_GIVER && i.giver) return false;
@@ -160,7 +169,7 @@
 		const map = new Map<string, Group>();
 		const order: string[] =
 			group === 'occasion'
-				? [...OCCASIONS.map((o) => o.key), '']
+				? OCCASIONS.map((o) => o.key)
 				: group === 'status'
 					? STATUSES.map((s) => s.key)
 					: group === 'category'
@@ -170,8 +179,11 @@
 			let key: string;
 			let label: string;
 			if (group === 'occasion') {
-				key = i.occasion ?? '';
-				label = key ? `${OCCASION[key].emoji} ${OCCASION[key].label}` : '🗓️ Ohne Anlass';
+				key = i.eventOccasion;
+				label = `${OCCASION[key]?.emoji ?? '✨'} ${OCCASION[key]?.label ?? 'Einfach so'}`;
+			} else if (group === 'event') {
+				key = String(i.eventId);
+				label = `${i.personEmoji} ${i.personName} · ${occasionLabel(i.eventOccasion, i.eventTitle)}`;
 			} else if (group === 'status') {
 				key = i.status;
 				label = `${STATUS[key].emoji} ${STATUS[key].label}`;
@@ -185,7 +197,14 @@
 				key = String(i.personId);
 				label = `${i.personEmoji} ${i.personName}`;
 			}
-			const sortKey = group === 'giver' ? (key ? `0${key}` : '1') : i.personName;
+			const sortKey =
+				group === 'giver'
+					? key
+						? `0${key}`
+						: '1'
+					: group === 'event'
+						? `${i.personName}\u0001${String(i.eventId).padStart(9, '0')}`
+						: i.personName;
 			if (!map.has(key)) map.set(key, { key, label, sortKey, items: [] });
 			map.get(key)!.items.push(i);
 		}
@@ -232,11 +251,14 @@
 			class="w-full min-w-0 cursor-pointer truncate rounded-full border-0 bg-transparent py-1 pr-7 pl-1 text-sm font-bold text-ink-700 focus:ring-0 dark:text-ink-100"
 		>
 			<option value="none">Nicht gruppiert</option>
-			<option value="occasion">Nach Anlass</option>
+			{#if showPerson}
+				<option value="event">Nach Eintrag</option>
+				<option value="person">Nach Person</option>
+				<option value="occasion">Nach Anlass</option>
+			{/if}
 			<option value="status">Nach Status</option>
 			<option value="category">Nach Kategorie</option>
 			<option value="giver">Nach Schenkenden</option>
-			{#if showPerson}<option value="person">Nach Person</option>{/if}
 		</select>
 	</label>
 	<div class="h-0 basis-full sm:hidden" aria-hidden="true"></div>
@@ -291,13 +313,15 @@
 				{#each givers as g (g.key)}<option value={g.key}>🎁 {g.label}</option>{/each}
 			</select>
 		</div>
-		<div>
-			<label class="label" for="f-occasion">Anlass</label>
-			<select id="f-occasion" class="input" bind:value={occasion}>
-				<option value="">Alle Anlässe</option>
-				{#each OCCASIONS as o (o.key)}<option value={o.key}>{o.emoji} {o.label}</option>{/each}
-			</select>
-		</div>
+		{#if showPerson}
+			<div>
+				<label class="label" for="f-occasion">Anlass</label>
+				<select id="f-occasion" class="input" bind:value={occasion}>
+					<option value="">Alle Anlässe</option>
+					{#each OCCASIONS as o (o.key)}<option value={o.key}>{o.emoji} {o.label}</option>{/each}
+				</select>
+			</div>
+		{/if}
 		<div>
 			<label class="label" for="f-cat">Kategorie</label>
 			<select id="f-cat" class="input" bind:value={cat}>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { OCCASION, formatPrice } from '#lib/catalog.ts';
+	import { formatPrice, occasionLabel } from '#lib/catalog.ts';
 	import type { IdeaView } from '#lib/server/ideas.ts';
 	import FavButton from './FavButton.svelte';
 	import Hearts from './Hearts.svelte';
@@ -7,7 +7,6 @@
 	import StatusBadge from './StatusBadge.svelte';
 
 	let { idea, showPerson = false }: { idea: IdeaView; showPerson?: boolean } = $props();
-	const occ = $derived(idea.occasion ? OCCASION[idea.occasion] : null);
 </script>
 
 <article
@@ -30,9 +29,9 @@
 			</div>
 		{/if}
 		{#if showPerson}
-			<a href="/p/{idea.personId}" class="text-xs font-bold text-ink-400 hover:text-dex-500">
+			<a href="/a/{idea.eventId}" class="text-xs font-bold text-ink-400 hover:text-dex-500">
 				{idea.personEmoji}
-				{idea.personName}
+				{idea.personName} · {occasionLabel(idea.eventOccasion, idea.eventTitle)}
 			</a>
 		{/if}
 		<h3 class="leading-snug font-extrabold text-ink-800 dark:text-white">
@@ -42,12 +41,6 @@
 			{#if idea.priceCents != null}
 				<span class="chip bg-ink-800 text-white dark:bg-white dark:text-ink-900">
 					{formatPrice(idea.priceCents, idea.currency)}
-				</span>
-			{/if}
-			{#if occ}
-				<span class="chip bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-200">
-					{occ.emoji}
-					{occ.label}
 				</span>
 			{/if}
 			{#if idea.giver}

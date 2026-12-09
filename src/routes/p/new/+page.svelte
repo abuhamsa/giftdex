@@ -6,6 +6,8 @@
 
 <svelte:head><title>Neue Person · GiftDex</title></svelte:head>
 
-<h1 class="mb-1 text-3xl font-black">Neuer Dex-Eintrag</h1>
-<p class="mb-6 text-ink-500 dark:text-ink-300">Für wen sammelst du Ideen?</p>
+<h1 class="mb-1 text-3xl font-black">Neue Person</h1>
+<p class="mb-6 text-ink-500 dark:text-ink-300">
+	Das Profil gilt für alle Anlässe dieser Person: Geburtstag, Weihnachten, …
+</p>
 <PersonForm values={form?.values} errors={form?.errors} submitLabel="Eintragen" />

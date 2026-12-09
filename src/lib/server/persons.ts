@@ -20,6 +20,8 @@ export interface PersonSummary {
 	openCount: number;
 	giftedCount: number;
 	totalCount: number;
+	/** number of occasions (dex entries) */
+	eventCount: number;
 }
 
 export interface PersonDetail extends PersonSummary {
@@ -62,7 +64,8 @@ const SUMMARY_COLUMNS = `
 	(SELECT COUNT(*) FROM person_shares s2 WHERE s2.person_id = p.id) AS shareCount,
 	(SELECT COUNT(*) FROM ideas i WHERE i.person_id = p.id AND i.status <> 'gifted') AS openCount,
 	(SELECT COUNT(*) FROM ideas i WHERE i.person_id = p.id AND i.status = 'gifted') AS giftedCount,
-	(SELECT COUNT(*) FROM ideas i WHERE i.person_id = p.id) AS totalCount`;
+	(SELECT COUNT(*) FROM ideas i WHERE i.person_id = p.id) AS totalCount,
+	(SELECT COUNT(*) FROM events e WHERE e.person_id = p.id) AS eventCount`;
 
 function parseJson<T>(raw: unknown, fallback: T): T {
 	try {
@@ -156,6 +159,16 @@ export function updatePerson(uid: number, id: number, input: PersonInput): strin
 		)
 		.run({ id, ...normalize(input) });
 	return old.photo && old.photo !== input.photo ? old.photo : null;
+}
+
+/** Sets the birthday from the form of a new birthday entry. */
+export function setBirthday(uid: number, id: number, birthday: string): void {
+	requireRole(personRole(uid, id), 'edit');
+	sqlite()
+		.prepare(
+			`UPDATE persons SET birthday = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`
+		)
+		.run(birthday, id);
 }
 
 export function deletePerson(uid: number, id: number): string[] {

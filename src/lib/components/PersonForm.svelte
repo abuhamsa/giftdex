@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { AVATARS, CATEGORIES, PERSON_COLORS } from '#lib/catalog.ts';
 	import AvatarPicker from './AvatarPicker.svelte';
+	import BirthdayFields from './BirthdayFields.svelte';
 	import { parseBirthday } from '#lib/dates.ts';
 	import type { PersonDetail } from '#lib/server/persons.ts';
 
@@ -42,21 +43,6 @@
 			: [...(start.person?.interests ?? [])]
 	);
 	let saving = $state(false);
-
-	const months = [
-		'Jan',
-		'Feb',
-		'März',
-		'April',
-		'Mai',
-		'Juni',
-		'Juli',
-		'Aug',
-		'Sept',
-		'Okt',
-		'Nov',
-		'Dez'
-	];
 </script>
 
 <form
@@ -121,43 +107,12 @@
 			</div>
 		</fieldset>
 
-		<fieldset>
-			<legend class="label">
-				Geburtstag <span class="font-normal text-ink-400">(Jahr freiwillig)</span>
-			</legend>
-			<div class="flex gap-2">
-				<input
-					name="bday_day"
-					class="input w-20"
-					type="number"
-					min="1"
-					max="31"
-					placeholder="Tag"
-					aria-label="Tag"
-					value={v('bday_day', b?.day)}
-				/>
-				<select
-					name="bday_month"
-					class="input w-32"
-					aria-label="Monat"
-					value={v('bday_month', b?.month)}
-				>
-					<option value="">Monat</option>
-					{#each months as m, i (m)}<option value={String(i + 1)}>{m}</option>{/each}
-				</select>
-				<input
-					name="bday_year"
-					class="input w-28"
-					type="number"
-					min="1900"
-					max="2100"
-					placeholder="Jahr"
-					aria-label="Jahr"
-					value={v('bday_year', b?.year)}
-				/>
-			</div>
-			{#if errors.birthday}<p class="field-error">{errors.birthday}</p>{/if}
-		</fieldset>
+		<BirthdayFields
+			day={v('bday_day', b?.day)}
+			month={v('bday_month', b?.month)}
+			year={v('bday_year', b?.year)}
+			error={errors.birthday}
+		/>
 	</section>
 
 	<section class="space-y-3 card p-5">

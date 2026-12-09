@@ -9,7 +9,7 @@ function inDays(n: number) {
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-test('events show on the profile and as reminder on the overview', async ({ browser }) => {
+test('dated entries show as reminder on the overview', async ({ browser }) => {
 	const ctx = await browser.newContext({ extraHTTPHeaders: headers });
 	const page = await ctx.newPage();
 	await page.goto('/p/new');
@@ -17,15 +17,21 @@ test('events show on the profile and as reminder on the overview', async ({ brow
 	await page.getByRole('button', { name: 'Eintragen' }).click();
 	await expect(page.getByRole('heading', { name: 'Göttibub', level: 1 })).toBeVisible();
 
-	await page.getByRole('tab', { name: /Profil/ }).click();
-	await page.getByRole('button', { name: 'Anlass' }).click();
-	await page.getByLabel('Anlass', { exact: true }).selectOption('graduation');
-	await page.getByLabel('Bezeichnung (optional)').fill('Lehrabschluss');
-	await page.getByLabel('Datum').fill(inDays(3));
+	await page.getByRole('link', { name: 'Ersten Anlass anlegen' }).click();
+	await expect(page.getByLabel('Für wen?')).toHaveValue(/^\d+$/);
+	await page.locator('label:has(input[value="graduation"])').click();
+	await page.getByLabel('Eigener Name (optional)').fill('Lehrabschluss');
+	await page.getByLabel(/^Datum/).fill(inDays(3));
 	await page.getByLabel('Jedes Jahr').uncheck();
+	await page.getByRole('button', { name: 'Eintragen' }).click();
+	await expect(page.getByRole('heading', { name: 'Göttibub · Lehrabschluss' })).toBeVisible();
+	await expect(page.getByText(/in 3 Tagen/).first()).toBeVisible();
+
+	// the date can change later, and the entry can go again
+	await page.getByRole('link', { name: 'Bearbeiten' }).click();
+	await expect(page.getByLabel(/^Datum/)).toHaveValue(inDays(3));
 	await page.getByRole('button', { name: 'Speichern' }).click();
-	await expect(page.getByText('🎓 Lehrabschluss').first()).toBeVisible();
-	await expect(page.getByText('in 3 Tagen').first()).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Göttibub · Lehrabschluss' })).toBeVisible();
 
 	// default lead time is 7 days: highlighted with a bell on the overview
 	await page.goto('/');
@@ -37,6 +43,15 @@ test('events show on the profile and as reminder on the overview', async ({ brow
 	await expect(page.getByText('Gespeichert.')).toBeVisible();
 	await page.goto('/');
 	await expect(page.getByRole('link', { name: /^🎓 Göttibub in 3 Tagen/ })).toBeVisible();
+
+	// deleting the entry keeps the person, who then offers a new occasion
+	await page.getByRole('link', { name: /^🎓 Göttibub in 3 Tagen/ }).click();
+	await page.getByRole('link', { name: 'Bearbeiten' }).click();
+	page.once('dialog', (d) => void d.accept());
+	await page.getByRole('button', { name: 'Anlass löschen' }).click();
+	await expect(page.getByRole('heading', { name: 'Göttibub', level: 1 })).toBeVisible();
+	await page.goto('/');
+	await expect(page.getByRole('link', { name: /Göttibub Anlass hinzufügen/ })).toBeVisible();
 
 	await ctx.close();
 });

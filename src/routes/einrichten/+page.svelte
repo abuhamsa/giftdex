@@ -115,8 +115,8 @@
 			</ol>
 			<p class="text-sm text-ink-500 dark:text-ink-300">
 				Benutzen: Im Shop auf <b>Teilen</b> → <b>In GiftDex speichern</b>. GiftDex öffnet sich,
-				Person wählen, Titel, Preis und Bild sind schon drin. Verteilen: Kurzbefehl lange drücken →
-				Teilen → «iCloud-Link kopieren» und der Familie schicken.
+				Eintrag wählen (Person und Anlass), Titel, Preis und Bild sind schon drin. Verteilen:
+				Kurzbefehl lange drücken → Teilen → «iCloud-Link kopieren» und der Familie schicken.
 			</p>
 		</section>
 	{:else if device === 'android'}
@@ -132,7 +132,7 @@
 			<h2 class="pixel text-sm text-dex-600">2. Links aus Shops speichern</h2>
 			<p>
 				Nach dem Installieren steht GiftDex im <b>Teilen-Menü</b>: im Shop oder Browser auf Teilen →
-				<b>GiftDex</b>. Person wählen, Titel, Preis und Bild sind schon drin.
+				<b>GiftDex</b>. Eintrag wählen, Titel, Preis und Bild sind schon drin.
 			</p>
 			<p class="text-sm text-ink-500 dark:text-ink-300">
 				Erscheint GiftDex nicht gleich: App einmal öffnen und das Teilen-Menü nochmals aufrufen.
@@ -176,8 +176,8 @@
 			</p>
 			<p class="text-sm text-ink-500 dark:text-ink-300">
 				Benutzen: Im Shop auf das Lesezeichen klicken. GiftDex öffnet sich in einem neuen Tab,
-				Person wählen, Titel, Preis und Bild sind schon drin. Oder einfach den Link kopieren und bei
-				«Neue Idee» (grosser blauer Kreis) einfügen.
+				Eintrag wählen, Titel, Preis und Bild sind schon drin. Oder einfach den Link kopieren und
+				bei «Neue Idee» (grosser blauer Kreis) einfügen.
 			</p>
 		</section>
 	{/if}
@@ -185,8 +185,8 @@
 	<section class="space-y-4 card p-5">
 		<h2 class="pixel text-sm text-dex-600">🔔 Erinnerungen</h2>
 		<p>
-			Vor Geburtstagen und Anlässen (im Profil einer Person) zeigt die Übersicht eine Erinnerung,
-			solange es so weit ist:
+			Vor Geburtstagen und Anlässen mit Datum zeigt die Übersicht eine Erinnerung, solange es so
+			weit ist:
 		</p>
 		<form method="POST" action="?/remind" class="flex flex-wrap items-center gap-2" use:enhance>
 			<label class="font-bold" for="remind-days">Erinnern</label>

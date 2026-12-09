@@ -24,7 +24,7 @@ import {
 	updatePerson
 } from '#lib/server/persons.ts';
 import { search } from '#lib/server/search.ts';
-import { ideaInput, personInput, user } from './helpers';
+import { entry, ideaInput, personInput, user } from './helpers';
 
 function setup() {
 	const jana = user('Jana');
@@ -32,26 +32,27 @@ function setup() {
 	const mama = user('Mama');
 	const stranger = user('Fremd');
 	const pid = createPerson(jana.id, personInput('Mama', { likes: 'Orchideen und Krimis' }));
-	const iid = createIdea(jana.id, pid, ideaInput('Kaffeemaschine', { priceCents: 19900 }));
-	return { jana, tom, mama, stranger, pid, iid };
+	const eid = entry(jana.id, pid, 'birthday');
+	const iid = createIdea(jana.id, eid, ideaInput('Kaffeemaschine', { priceCents: 19900 }));
+	return { jana, tom, mama, stranger, pid, eid, iid };
 }
 
 describe('access', () => {
 	it('keeps persons private until shared', () => {
-		const { jana, tom, pid, iid } = setup();
+		const { jana, tom, pid, eid, iid } = setup();
 		expect(listPersons(jana.id)).toHaveLength(1);
 		expect(listPersons(tom.id)).toHaveLength(0);
 		expect(getPerson(tom.id, pid)).toBeNull();
 		expect(getIdea(tom.id, iid)).toBeNull();
 		expect(() => rate(tom.id, iid, 5)).toThrow(AccessError);
-		expect(() => createIdea(tom.id, pid, ideaInput('x'))).toThrow(AccessError);
+		expect(() => createIdea(tom.id, eid, ideaInput('x'))).toThrow(AccessError);
 	});
 
 	it('lets viewers collaborate but not edit others', () => {
-		const { jana, tom, pid, iid } = setup();
+		const { jana, tom, pid, eid, iid } = setup();
 		setShare(jana.id, pid, tom.id, 'view');
 		expect(getPerson(tom.id, pid)?.role).toBe('view');
-		const own = createIdea(tom.id, pid, ideaInput('Buch'));
+		const own = createIdea(tom.id, eid, ideaInput('Buch'));
 		rate(tom.id, iid, 4);
 		setFavorite(tom.id, iid, true);
 		addComment(tom.id, iid, 'Gute Idee!');
@@ -115,8 +116,8 @@ describe('access', () => {
 
 describe('search', () => {
 	it('finds persons and ideas by prefix, without accents, only with access', () => {
-		const { jana, tom, stranger, pid } = setup();
-		createIdea(jana.id, pid, ideaInput('Crème brûlée Set', { description: 'Mit Brenner' }));
+		const { jana, tom, stranger, pid, eid } = setup();
+		createIdea(jana.id, eid, ideaInput('Crème brûlée Set', { description: 'Mit Brenner' }));
 		expect(search(jana.id, 'kaff').map((h) => h.title)).toEqual(['Kaffeemaschine']);
 		expect(search(jana.id, 'creme').map((h) => h.title)).toEqual(['Crème brûlée Set']);
 		expect(search(jana.id, 'brenner')).toHaveLength(1);
@@ -155,8 +156,9 @@ describe('giver', () => {
 		expect(getIdea(jana.id, iid)?.giver).toBe('Oma Rösli');
 		expect(search(jana.id, 'rosli').map((h) => h.title)).toEqual(['Kaffeemaschine']);
 		const kid = createPerson(jana.id, personInput('Lena'));
-		createIdea(jana.id, kid, ideaInput('Velo', { giver: 'Gotti' }));
-		createIdea(jana.id, kid, ideaInput('Helm', { giver: 'gotti' }));
+		const kidXmas = entry(jana.id, kid, 'christmas');
+		createIdea(jana.id, kidXmas, ideaInput('Velo', { giver: 'Gotti' }));
+		createIdea(jana.id, kidXmas, ideaInput('Helm', { giver: 'gotti' }));
 		setShare(jana.id, kid, tom.id, 'view');
 		// members first, then givers of this person, then the others; no duplicates by case
 		expect(giverSuggestions(jana.id, kid)).toEqual(['Jana', 'Tom', 'Gotti', 'Oma Rösli']);

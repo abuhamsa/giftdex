@@ -9,7 +9,7 @@
 <svelte:head><title>{data.person.name} bearbeiten · GiftDex</title></svelte:head>
 
 <a href="/p/{data.person.id}" class="mb-2 btn-ghost">← {data.person.name}</a>
-<h1 class="mb-6 text-3xl font-black">Eintrag bearbeiten</h1>
+<h1 class="mb-6 text-3xl font-black">Profil bearbeiten</h1>
 <PersonForm
 	person={data.person}
 	values={form?.values}
