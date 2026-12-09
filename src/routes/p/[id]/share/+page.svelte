@@ -26,7 +26,7 @@
 {#if p.role !== 'owner'}
 	<div class="max-w-xl space-y-4 card p-6">
 		<p>
-			<b>{p.ownerName}</b> hat diesen Eintrag mit dir geteilt. Du darfst
+			<b>{p.ownerName}</b> hat {p.name} mit allen Anlässen mit dir geteilt. Du darfst
 			{p.role === 'edit'
 				? 'alles bearbeiten'
 				: 'Ideen ansehen, hinzufügen, bewerten und reservieren'}.
@@ -44,10 +44,10 @@
 			method="POST"
 			action="?/leave"
 			use:enhance={({ cancel }) => {
-				if (!confirm('Diesen Eintrag wirklich verlassen?')) cancel();
+				if (!confirm(`Bei ${p.name} nicht mehr mitsammeln?`)) cancel();
 			}}
 		>
-			<button class="btn-danger">Eintrag verlassen</button>
+			<button class="btn-danger">Nicht mehr mitsammeln</button>
 		</form>
 	</div>
 {:else}
@@ -55,8 +55,8 @@
 		<section class="space-y-4 card p-6">
 			<h2 class="text-lg font-black">🤝 Gemeinsam sammeln</h2>
 			<p class="text-sm text-ink-500 dark:text-ink-300">
-				Wer hier steht, sieht alle Ideen für {p.name}, kann neue hinzufügen, bewerten und
-				reservieren. «Darf bearbeiten» erlaubt zusätzlich, das Profil und alle Ideen zu ändern.
+				Wer hier steht, sieht alle Anlässe und Ideen für {p.name}, kann neue hinzufügen, bewerten
+				und reservieren. «Darf bearbeiten» erlaubt zusätzlich, das Profil und alle Ideen zu ändern.
 			</p>
 			{#if data.shares.length}
 				<ul class="divide-y divide-ink-100 dark:divide-ink-800">

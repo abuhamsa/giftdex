@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { enhance } from '$app/forms';
-	import { OCCASION, STATUSES, formatPrice } from '#lib/catalog.ts';
+	import { STATUSES, formatPrice, occasionLabel } from '#lib/catalog.ts';
 	import { formatDate, todayIso } from '#lib/dates.ts';
 	import Confetti from '#lib/components/Confetti.svelte';
 	import FavButton from '#lib/components/FavButton.svelte';
@@ -12,7 +12,7 @@
 
 	let { data, form }: PageProps = $props();
 	const i = $derived(data.idea);
-	const occ = $derived(i.occasion ? OCCASION[i.occasion] : null);
+	const eventLabel = $derived(occasionLabel(i.eventOccasion, i.eventTitle));
 	const locked = $derived(
 		i.status !== 'idea' &&
 			i.statusBy !== null &&
@@ -38,7 +38,10 @@
 	{#key form}<Confetti />{/key}
 {/if}
 
-<a href="/p/{i.personId}" class="mb-3 btn-ghost">← {i.personEmoji} {i.personName}</a>
+<a href="/a/{i.eventId}" class="mb-3 btn-ghost">
+	← {i.personEmoji}
+	{i.personName} · {eventLabel}
+</a>
 
 <div class="grid gap-6 lg:grid-cols-[22rem_1fr]">
 	<div class="space-y-3">
@@ -64,10 +67,6 @@
 		<section class="space-y-3 card p-6">
 			<div class="flex flex-wrap items-center gap-2">
 				<TypeBadge type={i.category} />
-				{#if occ}<span class="chip bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-200">
-						{occ.emoji}
-						{occ.label}
-					</span>{/if}
 				{#if i.giver}<span
 						class="chip bg-mint-100 text-mint-900 dark:bg-mint-900 dark:text-mint-100"
 					>

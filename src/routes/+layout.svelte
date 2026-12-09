@@ -15,7 +15,7 @@
 	const firstName = $derived(data.user.name.split(' ')[0] || data.user.username);
 	const active = (href: string) =>
 		href === '/'
-			? page.url.pathname === '/' || page.url.pathname.startsWith('/p/')
+			? page.url.pathname === '/' || /^\/(p|a)\//.test(page.url.pathname)
 			: page.url.pathname.startsWith(href);
 </script>
 

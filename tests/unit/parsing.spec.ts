@@ -84,7 +84,6 @@ describe('forms', () => {
 				title: 'Lego',
 				url: 'www.shop.ch/p/1?utm_source=x&id=2',
 				price: '79.90',
-				occasion: 'christmas',
 				category: 'toys'
 			})
 		);
@@ -94,7 +93,6 @@ describe('forms', () => {
 				url: 'https://www.shop.ch/p/1?id=2',
 				site: 'shop.ch',
 				priceCents: 7990,
-				occasion: 'christmas',
 				category: 'toys'
 			}
 		});

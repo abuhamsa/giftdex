@@ -23,6 +23,10 @@ test('bookmarklet hands a shop page over to GiftDex', async ({ browser }) => {
 	await page.getByLabel('Name *').fill('Enkel');
 	await page.getByRole('button', { name: 'Eintragen' }).click();
 	await expect(page.getByRole('heading', { name: 'Enkel', level: 1 })).toBeVisible();
+	await page.getByRole('link', { name: 'Ersten Anlass anlegen' }).click();
+	await page.locator('label:has(input[value="christmas"])').click();
+	await page.getByRole('button', { name: 'Eintragen' }).click();
+	await expect(page.getByRole('heading', { name: 'Enkel · Weihnachten' })).toBeVisible();
 
 	await page.goto('/einrichten');
 	await page.getByRole('tab', { name: /Computer/ }).click();
@@ -38,7 +42,7 @@ test('bookmarklet hands a shop page over to GiftDex', async ({ browser }) => {
 	await expect(popup.getByText('Luckfox PicoKVM Lite')).toBeVisible();
 	await expect(popup.getByText('shop.example · CHF 59.90')).toBeVisible();
 
-	await popup.getByRole('link', { name: /Enkel/ }).click();
+	await popup.getByRole('link', { name: /Enkel · 🎄 Weihnachten/ }).click();
 	await expect(popup.getByLabel(/Was/)).toHaveValue('Luckfox PicoKVM Lite');
 	await expect(popup.getByLabel(/Preis/)).toHaveValue('59.90');
 	await expect(popup.getByLabel(/Link/)).toHaveValue(SHOP);
@@ -49,7 +53,7 @@ test('bookmarklet hands a shop page over to GiftDex', async ({ browser }) => {
 	await ctx.close();
 });
 
-test('the add page without data asks for a link and the person', async ({ browser }) => {
+test('the add page without data asks for a link and the entry', async ({ browser }) => {
 	const ctx = await browser.newContext({ extraHTTPHeaders: { 'X-authentik-uid': 'opa' } });
 	const page = await ctx.newPage();
 	await page.goto('/add');

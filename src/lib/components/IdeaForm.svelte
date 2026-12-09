@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { onMount, untrack } from 'svelte';
-	import { CATEGORIES, OCCASIONS, formatPrice } from '#lib/catalog.ts';
+	import { CATEGORIES, formatPrice } from '#lib/catalog.ts';
 	import { titleFromUrl } from '#lib/links.ts';
 	import { centsToInput } from '#lib/price.ts';
 	import type { IdeaView } from '#lib/server/ideas.ts';
@@ -18,7 +18,8 @@
 		cancelHref,
 		action = undefined,
 		prefill = null,
-		givers = []
+		givers = [],
+		events = []
 	}: {
 		idea?: IdeaView | null;
 		values?: Values | null;
@@ -30,6 +31,8 @@
 		prefill?: Prefill | null;
 		/** names to suggest for "who gives it" */
 		givers?: string[];
+		/** editing: entries the idea can be moved to */
+		events?: { id: number; personName: string; label: string }[];
 	} = $props();
 
 	// The fields start from the saved idea (or the values sent back after an error) and are then
@@ -44,8 +47,14 @@
 	let price = $state(v('price', centsToInput(start.idea?.priceCents ?? start.prefill?.priceCents)));
 	let image = $state(v('image', start.idea?.image));
 	let category = $state(v('category', start.idea?.category ?? 'other'));
-	let occasion = $state(v('occasion', start.idea?.occasion));
+	let eventId = $state(v('event', start.idea?.eventId));
 	let giver = $state(v('giver', start.idea?.giver));
+	/** entries by person, for the optgroups */
+	const personGroups = $derived(
+		[...new Set(events.map((e) => e.personName))].map(
+			(name) => [name, events.filter((e) => e.personName === name)] as const
+		)
+	);
 	let loading = $state(false);
 	let uploading = $state(false);
 	let saving = $state(false);
@@ -272,13 +281,20 @@
 					/>
 					{#if errors.price}<p class="field-error">{errors.price}</p>{/if}
 				</div>
-				<div>
-					<label class="label" for="occasion">Anlass</label>
-					<select id="occasion" name="occasion" class="input" bind:value={occasion}>
-						<option value="">Kein bestimmter Anlass</option>
-						{#each OCCASIONS as o (o.key)}<option value={o.key}>{o.emoji} {o.label}</option>{/each}
-					</select>
-				</div>
+				{#if events.length}
+					<div>
+						<label class="label" for="event">Für</label>
+						<select id="event" name="event" class="input" bind:value={eventId}>
+							{#each personGroups as [name, list] (name)}
+								<optgroup label={name}>
+									{#each list as e (e.id)}
+										<option value={String(e.id)}>{e.personName} · {e.label}</option>
+									{/each}
+								</optgroup>
+							{/each}
+						</select>
+					</div>
+				{/if}
 			</div>
 			<div>
 				<label class="label" for="giver">🎁 Wer schenkt es?</label>

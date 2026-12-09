@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+	type AnySQLiteColumn,
 	check,
 	index,
 	integer,
@@ -80,13 +81,19 @@ export const personShares = sqliteTable(
 	]
 );
 
+/** A gift idea, collected for one occasion of a person (events). */
 export const ideas = sqliteTable(
 	'ideas',
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
+		/** always the person of the event; kept here for the access checks and the search index */
 		personId: integer('person_id')
 			.notNull()
 			.references(() => persons.id, { onDelete: 'cascade' }),
+		/** Always set by the app. Nullable only because SQLite cannot add a NOT NULL foreign key. */
+		eventId: integer('event_id').references((): AnySQLiteColumn => events.id, {
+			onDelete: 'cascade'
+		}),
 		createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
 		title: text('title').notNull(),
 		description: text('description'),
@@ -95,7 +102,6 @@ export const ideas = sqliteTable(
 		image: text('image'),
 		priceCents: integer('price_cents'),
 		currency: text('currency').notNull().default('CHF'),
-		occasion: text('occasion'),
 		category: text('category').notNull().default('other'),
 		/** who gives it (free text: not every giver uses GiftDex), e.g. "Oma" */
 		giver: text('giver'),
@@ -111,6 +117,7 @@ export const ideas = sqliteTable(
 	},
 	(t) => [
 		index('ideas_person').on(t.personId),
+		index('ideas_event').on(t.eventId),
 		check('ideas_status', sql`${t.status} in ('idea', 'reserved', 'bought', 'gifted')`)
 	]
 );
@@ -170,7 +177,10 @@ export const images = sqliteTable('images', {
 	createdAt: text('created_at').notNull().default(now)
 });
 
-/** Dates of a person besides the birthday: anniversary, Christmas, graduation, ... */
+/**
+ * An occasion of a person, the main entry of the dex: "Petra · Geburtstag", "Michael ·
+ * Weihnachten". Ideas are collected under it. Birthdays take their date from the person.
+ */
 export const events = sqliteTable(
 	'events',
 	{
@@ -181,8 +191,8 @@ export const events = sqliteTable(
 		/** key from OCCASIONS */
 		occasion: text('occasion').notNull().default('anytime'),
 		title: text('title'),
-		/** "MM-DD" or "YYYY-MM-DD" */
-		date: text('date').notNull(),
+		/** "MM-DD" or "YYYY-MM-DD"; null for birthdays (date of the person) and occasions without date */
+		date: text('date'),
 		/** every year on that day, otherwise once */
 		yearly: integer('yearly', { mode: 'boolean' }).notNull().default(true),
 		createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
@@ -232,6 +242,7 @@ export const settings = sqliteTable('settings', {
 export type User = typeof users.$inferSelect;
 export type Person = typeof persons.$inferSelect;
 export type Idea = typeof ideas.$inferSelect;
+export type Event = typeof events.$inferSelect;
 export type Role = 'owner' | 'edit' | 'view';
 export type IdeaStatus = Idea['status'];
 

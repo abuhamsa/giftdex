@@ -35,68 +35,99 @@ test('collect, share, rate, reserve, gift and search', async ({ browser }) => {
 	await expect(jana.getByText('👋 Jana').filter({ visible: true })).toHaveCount(1);
 	await shot(jana, '01-empty');
 
-	// new person
-	await jana.getByRole('link', { name: 'Erste Person eintragen' }).click();
-	await jana.getByLabel('Name *').fill('Mama');
+	// first entry: a new person with her birthday
+	await jana.getByRole('link', { name: 'Ersten Eintrag erstellen' }).click();
+	await expect(jana.getByLabel('Für wen?')).toHaveValue('new');
+	await jana.getByLabel('Name der neuen Person *').fill('Mama');
+	await expect(jana.getByLabel('🎂 Geburtstag')).toBeChecked();
+	await jana.getByLabel('Tag', { exact: true }).fill('24');
+	await jana.getByLabel('Monat', { exact: true }).selectOption('12');
+	await jana.getByLabel('Jahr', { exact: true }).fill('1962');
+	await shot(jana, '02-entry-form');
+	await jana.getByRole('button', { name: 'Eintragen' }).click();
+	await expect(jana).toHaveURL(/\/a\/1$/);
+	await expect(jana.getByRole('heading', { name: 'Mama · Geburtstag', level: 1 })).toBeVisible();
+	await expect(jana.getByText(/24\.12\.1962 jedes Jahr/)).toBeVisible();
+
+	// the profile is shared by all her occasions
+	await jana.getByRole('link', { name: 'Profil', exact: true }).click();
+	await jana.getByRole('link', { name: 'Bearbeiten' }).click();
 	await jana.getByLabel('Spitzname').fill('Mami');
 	await jana.locator('label:has(input[value="🦉"])').click();
 	await jana.locator('label:has(input[value="lilac"])').click();
-	await jana.getByLabel('Tag').fill('24');
-	await jana.getByLabel('Monat').selectOption('12');
-	await jana.getByLabel('Jahr').fill('1962');
 	for (const t of ['garden', 'books', 'food'])
 		await jana.locator(`label:has(input[value="${t}"])`).click();
 	await jana.getByLabel('💚 Mag').fill('Orchideen, Krimis, dunkle Schokolade');
 	await jana.getByLabel('Schuhe').fill('39');
-	await shot(jana, '02-person-form');
-	await jana.getByRole('button', { name: 'Eintragen' }).click();
+	await jana.getByRole('button', { name: 'Speichern' }).click();
 	await expect(jana).toHaveURL(/\/p\/1$/);
 	await expect(jana.getByRole('heading', { name: 'Mama', level: 1 })).toBeVisible();
 
-	// ideas
-	const ideas: [string, string, string, string][] = [
-		['Orchidee Phalaenopsis', '39.90', 'birthday', 'garden'],
-		['Krimi-Abo für ein Jahr', '120', 'christmas', 'books'],
-		['Schoggi-Degustation', '65', 'christmas', 'food'],
-		['Gartenschere', '', '', 'tools']
+	// second entry: the saved person from the dropdown, Christmas comes with its date
+	await jana.goto('/');
+	await jana.getByRole('link', { name: 'Eintrag', exact: true }).click();
+	await expect(jana.getByLabel('Für wen?')).toHaveValue('1');
+	await jana.locator('label:has(input[value="christmas"])').click();
+	await expect(jana.getByLabel(/^Datum/)).toHaveValue(/-12-24$/);
+	await jana.getByRole('button', { name: 'Eintragen' }).click();
+	await expect(jana).toHaveURL(/\/a\/2$/);
+	// picking the same occasion again leads to the same entry
+	await jana.goto('/a/new?person=1&occasion=christmas');
+	await jana.getByRole('button', { name: 'Eintragen' }).click();
+	await expect(jana).toHaveURL(/\/a\/2$/);
+
+	// ideas, collected per entry
+	const ideas: [string, string, number, string][] = [
+		['Orchidee Phalaenopsis', '39.90', 1, 'garden'],
+		['Krimi-Abo für ein Jahr', '120', 2, 'books'],
+		['Schoggi-Degustation', '65', 2, 'food'],
+		['Gartenschere', '', 1, 'tools']
 	];
-	for (const [title, price, occasion, category] of ideas) {
+	for (const [title, price, entry, category] of ideas) {
+		await jana.goto(`/a/${entry}`);
 		// empty list: a button; afterwards the "new idea" tile in front of the cards
 		await jana.getByRole('link', { name: /^(Erste Idee erfassen|Neue Idee)$/ }).click();
 		await jana.getByLabel('Was ist es? *').fill(title);
 		if (price) await jana.getByLabel('Preis (CHF)').fill(price);
-		if (occasion) await jana.getByLabel('Anlass').selectOption(occasion);
 		if (title === 'Orchidee Phalaenopsis') await jana.getByLabel('🎁 Wer schenkt es?').fill('Oma');
 		await jana.locator(`label:has(input[name="category"][value="${category}"])`).click();
 		if (title.startsWith('Krimi')) await shot(jana, '03-idea-form');
 		await jana.getByRole('button', { name: 'Idee speichern' }).click();
-		await expect(jana).toHaveURL(/\/p\/1$/);
+		await expect(jana).toHaveURL(new RegExp(`/a/${entry}$`));
 	}
-	await expect(jana.getByRole('heading', { level: 3 })).toHaveCount(4);
+	await jana.goto('/a/1');
+	await expect(jana.getByRole('heading', { level: 3 })).toHaveCount(2);
+	await jana.goto('/a/2');
+	await expect(jana.getByRole('heading', { level: 3 })).toHaveCount(2);
 
-	// who gives what: suggestions in the form, chip on the card, grouping and filter
+	// who gives what: suggestions in the form; moving the idea to Christmas
+	await jana.goto('/a/1');
 	await jana.getByRole('link', { name: 'Gartenschere' }).click();
 	await jana.getByRole('link', { name: 'Bearbeiten' }).click();
 	await jana.getByRole('button', { name: 'Oma', exact: true }).click();
 	await expect(jana.getByLabel('🎁 Wer schenkt es?')).toHaveValue('Oma');
 	await jana.getByLabel('🎁 Wer schenkt es?').fill('Wir');
+	await jana.getByLabel('Für', { exact: true }).selectOption({ label: 'Mama · 🎄 Weihnachten' });
 	await jana.getByRole('button', { name: 'Speichern' }).click();
 	await expect(jana.getByText('🎁 Schenkt: Wir')).toBeVisible();
-	await jana.goto('/p/1?group=giver');
+	await expect(jana.getByRole('link', { name: /Mama · 🎄 Weihnachten/ })).toBeVisible();
+	await jana.goto('/ideas?group=giver');
 	await expect(jana.getByRole('heading', { level: 2 })).toHaveText([
 		/^🎁 Oma\s*1$/,
 		/^🎁 Wir\s*1$/,
 		/^🤷 Noch offen, wer schenkt\s*2$/
 	]);
 	await shot(jana, '03b-givers');
-	await jana.goto('/p/1');
+	await jana.goto('/a/2');
 	await jana.getByRole('button', { name: 'Filter' }).click();
 	await jana.getByLabel('Wer schenkt').selectOption('-');
 	await expect(jana.getByRole('heading', { level: 3 })).toHaveCount(2);
 	await jana.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+	await expect(jana.getByRole('heading', { level: 3 })).toHaveCount(3);
 
-	// share with Tom (view) and protect from Mama
+	// share with Tom (view) and protect from Mama: sharing is per person, with all occasions
 	await jana.getByRole('link', { name: 'Teilen' }).click();
+	await expect(jana).toHaveURL(/\/p\/1\/share$/);
 	await jana.getByLabel('Person auswählen').selectOption({ label: 'Tom Graf (@tom)' });
 	await jana.getByRole('button', { name: 'Teilen' }).click();
 	await expect(jana.getByRole('listitem').filter({ hasText: 'Tom Graf' })).toBeVisible();
@@ -107,9 +138,9 @@ test('collect, share, rate, reserve, gift and search', async ({ browser }) => {
 
 	// Tom collaborates
 	await tom.goto('/');
-	await expect(tom.getByRole('heading', { name: 'Mama' })).toBeVisible();
+	await expect(tom.getByRole('heading', { name: 'Mama' })).toHaveCount(2);
 	await shot(tom, '05-dex-tom');
-	await tom.getByRole('link', { name: /Mama/ }).first().click();
+	await tom.getByRole('link', { name: /Mama · 🎂 Geburtstag/ }).click();
 	await tom.getByRole('link', { name: 'Orchidee Phalaenopsis' }).click();
 	await tom.getByRole('button', { name: '5 von 5 Herzen' }).click();
 	await expect(tom.getByText('Ø 5.0 (1)')).toBeVisible();
@@ -125,22 +156,31 @@ test('collect, share, rate, reserve, gift and search', async ({ browser }) => {
 	await expect(tom.getByRole('link', { name: 'Bearbeiten' })).toHaveCount(0);
 
 	// Jana sees the reservation and gifts the Krimi-Abo
-	await jana.goto('/p/1');
+	await jana.goto('/a/1');
 	await expect(jana.getByTitle('Reserviert von Tom Graf')).toBeVisible();
+	await jana.goto('/a/2');
 	await jana.getByRole('link', { name: 'Krimi-Abo für ein Jahr' }).click();
 	await jana.getByRole('button', { name: /Verschenkt/ }).click();
 	await expect(jana.getByText(/Verschenkt von Jana Müller/)).toBeVisible();
-	await jana.goto('/p/1?tab=caught');
+	await jana.goto('/a/2?tab=caught');
 	await expect(jana.getByText('Krimi-Abo für ein Jahr')).toBeVisible();
+	// the person's history covers all occasions
+	await jana.goto('/p/1?tab=caught');
+	await expect(jana.getByText(/🎄 Weihnachten · von Jana/)).toBeVisible();
 	await shot(jana, '07-caught');
 
-	// sorting, grouping, filters
+	// the person page lists her occasions
 	await jana.goto('/p/1');
-	await jana.getByLabel('Gruppieren').selectOption('occasion');
-	await expect(jana.getByRole('heading', { name: /Weihnachten/ })).toBeVisible();
-	await expect(jana).toHaveURL(/group=occasion/);
+	await expect(jana.getByRole('heading', { level: 2 })).toHaveText(['Geburtstag', 'Weihnachten']);
+	await shot(jana, '08-person');
+
+	// sorting, grouping, filters over all ideas
+	await jana.goto('/ideas');
+	await jana.getByLabel('Gruppieren').selectOption('event');
+	await expect(jana.getByRole('heading', { name: /Mama · 🎄 Weihnachten/ })).toBeVisible();
+	await expect(jana).toHaveURL(/group=event/);
 	await jana.getByLabel('Sortieren').selectOption('price_desc');
-	await shot(jana, '08-person-grouped');
+	await shot(jana, '08b-ideas-grouped');
 	await jana.getByRole('button', { name: 'Filter' }).click();
 	await jana.getByLabel('Höchstens (CHF)').fill('50');
 	await expect(jana.getByRole('heading', { level: 3 })).toHaveCount(1);
@@ -167,16 +207,22 @@ test('collect, share, rate, reserve, gift and search', async ({ browser }) => {
 		await expect(p.getByText('Nichts gefunden')).toBeVisible();
 		const res = await p.goto('/p/1');
 		expect(res?.status()).toBe(404);
+		expect((await p.goto('/a/1'))?.status()).toBe(404);
 		expect((await p.goto('/i/1'))?.status()).toBe(404);
+		await p.goto('/');
+		await expect(p.getByRole('heading', { name: 'Willkommen im GiftDex!' })).toBeVisible();
 	}
 
 	// dex overview + mobile
 	await jana.goto('/');
-	await expect(jana.getByText(/🎂 .* · wird \d+/)).toBeVisible();
+	await expect(jana.getByText(/📅 .* · wird \d+/)).toBeVisible();
 	await shot(jana, '11-dex');
+	await jana.getByRole('tab', { name: '👤 Personen' }).click();
+	await expect(jana).toHaveURL(/view=persons/);
+	await expect(jana.getByRole('heading', { name: 'Mama' })).toHaveCount(1);
 	const mobile = await as(browser, 'jana', 'Jana Müller', true);
-	await mobile.goto('/p/1');
-	await shot(mobile, '12-mobile-person');
+	await mobile.goto('/a/1');
+	await shot(mobile, '12-mobile-entry');
 });
 
 test('requires Authentik headers', async ({ request }) => {

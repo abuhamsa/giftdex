@@ -13,6 +13,7 @@
 	values={form?.values}
 	errors={form?.errors}
 	givers={data.givers}
+	events={data.events}
 	submitLabel="Speichern"
 	cancelHref="/i/{data.idea.id}"
 />

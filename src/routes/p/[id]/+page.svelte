@@ -3,18 +3,16 @@
 	import type { PageProps } from './$types';
 	import { page } from '$app/state';
 	import { setQuery } from '#lib/url.ts';
-	import { OCCASION, dexNo, formatPrice, personColor } from '#lib/catalog.ts';
-	import { countdownLabel, formatBirthday, formatDate, nextBirthday } from '#lib/dates.ts';
+	import { dexNo, personColor } from '#lib/catalog.ts';
+	import { countdownLabel, formatBirthday, nextBirthday, nextDate } from '#lib/dates.ts';
 	import DexProgress from '#lib/components/DexProgress.svelte';
-	import EventsCard from '#lib/components/EventsCard.svelte';
-	import IdeaBrowser from '#lib/components/IdeaBrowser.svelte';
-	import IdeaThumb from '#lib/components/IdeaThumb.svelte';
+	import EventCard from '#lib/components/EventCard.svelte';
+	import GiftHistory from '#lib/components/GiftHistory.svelte';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import TypeBadge from '#lib/components/TypeBadge.svelte';
-	import { Pencil, Share2 } from '@lucide/svelte';
+	import { Pencil, Plus, Share2, Sparkles } from '@lucide/svelte';
 
-	let { data, form }: PageProps = $props();
-	const nextEvent = $derived(data.events.find((e) => e.next));
+	let { data }: PageProps = $props();
 	const p = $derived(data.person);
 	const color = $derived(personColor(p.color));
 	const bday = $derived(nextBirthday(p.birthday));
@@ -28,37 +26,26 @@
 			.filter(Boolean)
 			.join(' · ')
 	);
-	const giftLine = (i: (typeof data.ideas)[number]) =>
-		[
-			formatDate(i.giftedOn),
-			i.occasion &&
-				OCCASION[i.occasion] &&
-				`${OCCASION[i.occasion].emoji} ${OCCASION[i.occasion].label}`,
-			(i.giver || i.statusByName) && `von ${i.giver ?? i.statusByName!.split(' ')[0]}`
-		]
-			.filter(Boolean)
-			.join(' · ');
-
-	let tab = $state(page.url.searchParams.get('tab') ?? 'ideas');
-	$effect(() => {
-		setQuery({ tab }, { tab: 'ideas' });
-	});
-
-	const gifted = $derived(
-		data.ideas
-			.filter((i) => i.status === 'gifted')
-			.sort((a, b) => (b.giftedOn ?? '').localeCompare(a.giftedOn ?? ''))
+	/** the next dated occasion besides the birthday */
+	const nextEvent = $derived(
+		data.events
+			.filter((e) => e.occasion !== 'birthday')
+			.map((e) => ({ ...e, next: nextDate(e.date, e.yearly) }))
+			.filter((e) => e.next)
+			.sort((a, b) => a.next!.days - b.next!.days)[0]
 	);
-	const giftedByYear = $derived.by(() => {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, rebuilt on every change
-		const m = new Map<string, typeof gifted>();
-		for (const i of gifted) {
-			const y = i.giftedOn?.slice(0, 4) ?? '?';
-			if (!m.has(y)) m.set(y, []);
-			m.get(y)!.push(i);
-		}
-		return [...m.entries()];
+	const events = $derived(
+		[...data.events].sort(
+			(a, b) =>
+				(nextDate(a.date, a.yearly)?.days ?? 1e6) - (nextDate(b.date, b.yearly)?.days ?? 1e6)
+		)
+	);
+
+	let tab = $state(page.url.searchParams.get('tab') ?? 'events');
+	$effect(() => {
+		setQuery({ tab }, { tab: 'events' });
 	});
+
 	const sizes = $derived(
 		(
 			[
@@ -134,7 +121,7 @@
 		class="flex rounded-full bg-white p-1 shadow-pop ring-1 ring-ink-200 dark:bg-ink-800 dark:ring-ink-700"
 		role="tablist"
 	>
-		{#each [['ideas', `💡 Ideen (${p.openCount})`], ['caught', `🎉 Gefangen (${p.giftedCount})`], ['profile', '📋 Profil']] as [k, label] (k)}
+		{#each [['events', `🎁 Anlässe (${data.events.length})`], ['caught', `🎉 Gefangen (${p.giftedCount})`], ['profile', '📋 Profil']] as [k, label] (k)}
 			<button
 				type="button"
 				role="tab"
@@ -150,39 +137,44 @@
 	</div>
 </div>
 
-{#if tab === 'ideas'}
-	<IdeaBrowser ideas={data.ideas} addHref="/p/{p.id}/new" />
-{:else if tab === 'caught'}
-	{#if !gifted.length}
+{#if tab === 'events'}
+	{#if !data.events.length}
 		<div class="flex flex-col items-center gap-3 card p-10 text-center">
-			<Mascot mood="sleepy" />
+			<Mascot mood="wow" size={100} />
 			<p class="font-bold text-ink-500">
-				Noch nichts verschenkt. Markiere eine Idee als «Verschenkt», dann landet sie hier.
+				Noch kein Anlass für {p.name}. Wofür sammelst du Ideen: Geburtstag, Weihnachten, …?
 			</p>
+			{#if canEdit}<a href="/a/new?person={p.id}" class="btn-primary">
+					<Plus size={18} /> Ersten Anlass anlegen
+				</a>{/if}
 		</div>
 	{:else}
-		{#each giftedByYear as [year, items] (year)}
-			<h2 class="mb-3 pixel text-lg text-ink-500">{year}</h2>
-			<ul class="mb-8 space-y-2">
-				{#each items as i (i.id)}
-					<li>
-						<a href="/i/{i.id}" class="flex items-center gap-3 card p-2.5 pr-4 hover:ring-dex-200">
-							<IdeaThumb image={i.image} cat={i.category} size="sm" />
-							<div class="min-w-0 flex-1">
-								<p class="truncate font-extrabold">{i.title}</p>
-								<p class="text-sm text-ink-500 dark:text-ink-300">
-									{giftLine(i)}
-								</p>
-							</div>
-							{#if i.priceCents != null}<span class="text-sm font-bold text-ink-500">
-									{formatPrice(i.priceCents, i.currency)}
-								</span>{/if}
-						</a>
-					</li>
-				{/each}
-			</ul>
-		{/each}
+		<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+			{#each events as event (event.id)}
+				<EventCard {event} showPerson={false} />
+			{/each}
+			{#if canEdit}
+				<a
+					href="/a/new?person={p.id}"
+					class="group flex min-h-40 flex-col items-center justify-center gap-2 rounded-blob border-3 border-dashed border-ink-200 p-4 text-center font-extrabold text-ink-400 transition hover:-translate-y-1 hover:border-dex-400 hover:bg-dex-50 hover:text-dex-600 dark:border-ink-700 dark:hover:bg-ink-900"
+				>
+					<span
+						class="grid h-12 w-12 place-items-center rounded-full bg-dex-500 text-white shadow-pop transition group-hover:scale-110"
+					>
+						<Plus size={26} strokeWidth={3} aria-hidden="true" />
+					</span>
+					Neuer Anlass
+				</a>
+			{/if}
+		</div>
+		{#if p.totalCount}
+			<a href="/ideas?person={p.id}&group=event" class="mt-5 btn-ghost">
+				<Sparkles size={16} /> Alle {p.totalCount} Ideen für {p.name} ansehen
+			</a>
+		{/if}
 	{/if}
+{:else if tab === 'caught'}
+	<GiftHistory ideas={data.gifted} showOccasion />
 {:else}
 	<div class="grid gap-4 sm:grid-cols-2">
 		{#each [['💚 Mag', p.likes], ['🚫 Mag nicht / No-Gos', p.dislikes], ['📦 Hat schon', p.hasAlready], ['📝 Notizen', p.notes]] as [label, text] (label)}
@@ -195,7 +187,14 @@
 					</p>{/if}
 			</div>
 		{/each}
-		<EventsCard events={data.events} birthday={p.birthday} {canEdit} errors={form?.eventErrors} />
+		<div class="card p-5 sm:col-span-2">
+			<h3 class="mb-2 font-black">🎂 Geburtstag</h3>
+			{#if p.birthday}<p class="text-ink-700 dark:text-ink-200">{birthdayLine}</p>{:else}<p
+					class="text-ink-300"
+				>
+					–
+				</p>{/if}
+		</div>
 		<div class="card p-5 sm:col-span-2">
 			<h3 class="mb-2 font-black">📏 Grössen</h3>
 			{#if sizes.length}

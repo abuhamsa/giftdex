@@ -1,13 +1,18 @@
 import { CAN_SEE, ROLE, AccessError, canEdit, requireRole } from './access';
 import { sqlite } from './db';
 import type { IdeaStatus, Role } from './db/schema';
+import { eventRole } from './events';
 import { listMembers, personRole } from './persons';
-import { CATEGORY, OCCASION } from '../catalog';
+import { CATEGORY } from '../catalog';
 import { todayIso } from '../dates';
 
 export interface IdeaView {
 	id: number;
 	personId: number;
+	/** the entry ("Petra · Geburtstag") the idea is collected for */
+	eventId: number;
+	eventOccasion: string;
+	eventTitle: string | null;
 	personName: string;
 	personEmoji: string;
 	personColor: string;
@@ -18,7 +23,6 @@ export interface IdeaView {
 	image: string | null;
 	priceCents: number | null;
 	currency: string;
-	occasion: string | null;
 	category: string;
 	giver: string | null;
 	status: IdeaStatus;
@@ -45,15 +49,15 @@ export interface IdeaInput {
 	site: string | null;
 	image: string | null;
 	priceCents: number | null;
-	occasion: string | null;
 	category: string;
 	giver: string | null;
 }
 
 const COLUMNS = `
-	i.id, i.person_id AS personId, p.name AS personName, p.emoji AS personEmoji, p.color AS personColor,
+	i.id, i.person_id AS personId, i.event_id AS eventId, e.occasion AS eventOccasion,
+	e.title AS eventTitle, p.name AS personName, p.emoji AS personEmoji, p.color AS personColor,
 	i.title, i.description, i.url, i.site, i.image, i.price_cents AS priceCents, i.currency,
-	i.occasion, i.category, i.giver, i.status, i.status_by AS statusBy, su.name AS statusByName,
+	i.category, i.giver, i.status, i.status_by AS statusBy, su.name AS statusByName,
 	i.status_at AS statusAt, i.gifted_on AS giftedOn, i.created_at AS createdAt,
 	i.created_by AS createdBy, cu.name AS createdByName,
 	(SELECT AVG(r.value) FROM ratings r WHERE r.idea_id = i.id) AS avgRating,
@@ -64,7 +68,7 @@ const COLUMNS = `
 	(SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS commentCount,
 	${ROLE} AS role`;
 
-const FROM = `FROM ideas i JOIN persons p ON p.id = i.person_id
+const FROM = `FROM ideas i JOIN persons p ON p.id = i.person_id JOIN events e ON e.id = i.event_id
 	LEFT JOIN users su ON su.id = i.status_by
 	LEFT JOIN users cu ON cu.id = i.created_by`;
 
@@ -72,11 +76,19 @@ function toView(row: Record<string, unknown>): IdeaView {
 	return { ...(row as unknown as IdeaView), favorite: Boolean(row.favorite) };
 }
 
-export function listIdeas(uid: number, opts: { personId?: number } = {}): IdeaView[] {
-	const where = opts.personId ? 'AND p.id = @personId' : '';
+export function listIdeas(
+	uid: number,
+	opts: { personId?: number; eventId?: number } = {}
+): IdeaView[] {
+	const where = [opts.personId && 'AND p.id = @personId', opts.eventId && 'AND e.id = @eventId']
+		.filter(Boolean)
+		.join(' ');
 	const rows = sqlite()
 		.prepare(`SELECT ${COLUMNS} ${FROM} WHERE ${CAN_SEE} ${where} ORDER BY i.created_at DESC`)
-		.all({ uid, personId: opts.personId ?? null }) as Record<string, unknown>[];
+		.all({ uid, personId: opts.personId ?? null, eventId: opts.eventId ?? null }) as Record<
+		string,
+		unknown
+	>[];
 	return rows.map(toView);
 }
 
@@ -96,22 +108,38 @@ function requireIdea(uid: number, id: number): IdeaView {
 function normalize(input: IdeaInput) {
 	return {
 		...input,
-		occasion: input.occasion && input.occasion in OCCASION ? input.occasion : null,
 		category: input.category in CATEGORY ? input.category : 'other'
 	};
 }
 
-export function createIdea(uid: number, personId: number, input: IdeaInput): number {
-	requireRole(personRole(uid, personId), 'view');
+/** Everyone who sees the person may add ideas to its entries. */
+export function createIdea(uid: number, eventId: number, input: IdeaInput): number {
+	const ev = eventRole(uid, eventId);
+	requireRole(ev?.role, 'view');
 	const row = sqlite()
 		.prepare(
-			`INSERT INTO ideas (person_id, created_by, title, description, url, site, image, price_cents,
-			   occasion, category, giver)
-			 VALUES (@personId, @uid, @title, @description, @url, @site, @image, @priceCents,
-			   @occasion, @category, @giver) RETURNING id`
+			`INSERT INTO ideas (person_id, event_id, created_by, title, description, url, site, image,
+			   price_cents, category, giver)
+			 VALUES (@personId, @eventId, @uid, @title, @description, @url, @site, @image,
+			   @priceCents, @category, @giver) RETURNING id`
 		)
-		.get({ uid, personId, ...normalize(input) }) as { id: number };
+		.get({ uid, personId: ev!.personId, eventId, ...normalize(input) }) as { id: number };
 	return row.id;
+}
+
+/** Moves an idea to another entry, also of another person (both must be visible). */
+export function moveIdea(uid: number, id: number, eventId: number): void {
+	const idea = requireIdea(uid, id);
+	if (!canEditIdea(uid, idea)) throw new AccessError(403);
+	if (idea.eventId === eventId) return;
+	const target = eventRole(uid, eventId);
+	requireRole(target?.role, 'view');
+	sqlite()
+		.prepare(
+			`UPDATE ideas SET event_id = @eventId, person_id = @personId,
+			   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = @id`
+		)
+		.run({ id, eventId, personId: target!.personId });
 }
 
 /**
@@ -150,7 +178,7 @@ export function updateIdea(uid: number, id: number, input: IdeaInput): string | 
 	sqlite()
 		.prepare(
 			`UPDATE ideas SET title = @title, description = @description, url = @url, site = @site,
-			   image = @image, price_cents = @priceCents, occasion = @occasion, category = @category,
+			   image = @image, price_cents = @priceCents, category = @category,
 			   giver = @giver,
 			   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 			 WHERE id = @id`

@@ -160,6 +160,15 @@ export const OCCASIONS: Occasion[] = [
 	{ key: 'anytime', label: 'Einfach so', emoji: '✨' }
 ];
 
+/** Occasions with a fixed date, filled in when such an entry is created. */
+export const FIXED_DATES: Record<string, string> = { christmas: '12-24', valentine: '02-14' };
+
+/** "🎂 Geburtstag", or the entry's own name: "💞 Hochzeitstag". */
+export function occasionLabel(occasion: string, title?: string | null): string {
+	const o = OCCASION[occasion] ?? OCCASION.anytime;
+	return `${o.emoji} ${title || o.label}`;
+}
+
 export interface Status {
 	key: 'idea' | 'reserved' | 'bought' | 'gifted';
 	label: string;

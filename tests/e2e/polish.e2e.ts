@@ -21,7 +21,14 @@ test('lens opens a new idea, persons without avatar show their initial', async (
 		.getByLabel(/Link aus dem Shop/)
 		.fill('https://www.example.com/de/product/holz-eisenbahn-123');
 	await page.getByRole('button', { name: 'Übernehmen' }).click();
-	await page.getByRole('link', { name: /Zoe/ }).click();
+	// Zoe has no occasion yet: create one on the way, the link comes along
+	await page.getByRole('link', { name: 'Ersten Eintrag erstellen' }).click();
+	await expect(page.getByLabel('Für wen?')).toHaveValue(/^\d+$/);
+	await page.locator('label:has(input[value="anytime"])').click();
+	await page.getByRole('button', { name: 'Weiter zur Idee' }).click();
+	await expect(
+		page.getByRole('heading', { name: 'Neue Idee für Zoe · ✨ Einfach so' })
+	).toBeVisible();
 	await expect(page.getByLabel(/Link/)).toHaveValue(
 		'https://www.example.com/de/product/holz-eisenbahn-123'
 	);

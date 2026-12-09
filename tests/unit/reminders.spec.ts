@@ -7,7 +7,8 @@ import { createPerson, setLinkedUser, setShare } from '#lib/server/persons.ts';
 import { saveSubscription, vapidKeys, type PushPayload, type Sender } from '#lib/server/push.ts';
 import { dueReminders, runReminders, setRemindDays } from '#lib/server/reminders.ts';
 import { sqlite } from '#lib/server/db/index.ts';
-import { personInput, user } from './helpers';
+import { createIdea } from '#lib/server/ideas.ts';
+import { entry, ideaInput, personInput, user } from './helpers';
 
 // 1 December 2026, 10:00 local time
 const DEC1 = new Date(2026, 11, 1, 10, 0);
@@ -66,6 +67,15 @@ describe('parseEvent', () => {
 			data: { date: '2027-06-20', yearly: false, title: 'Matura' }
 		});
 		expect(parseEvent(fd({ date: '2026-11-01' }), DEC1)).toMatchObject({ ok: false });
+		// the date is optional; birthdays never have one (it is on the person)
+		expect(parseEvent(fd({ occasion: 'anniversary', yearly: 'on' }), DEC1)).toEqual({
+			ok: true,
+			data: { occasion: 'anniversary', title: null, date: null, yearly: true }
+		});
+		expect(parseEvent(fd({ occasion: 'birthday', date: '2026-12-24' }), DEC1)).toEqual({
+			ok: true,
+			data: { occasion: 'birthday', title: null, date: null, yearly: true }
+		});
 		expect(parseEvent(fd({ date: '2026-02-30', yearly: 'on' }), DEC1)).toMatchObject({ ok: false });
 		expect(
 			parseEvent(fd({ occasion: '<x>', date: '2026-12-31', yearly: 'on' }), DEC1)
@@ -91,20 +101,20 @@ describe('events', () => {
 			yearly: true
 		});
 
-		expect(listEvents(tom.id, id)).toHaveLength(1);
+		expect(listEvents(tom.id, { personId: id })).toHaveLength(1);
 		expect(() =>
 			createEvent(tom.id, id, { occasion: 'anytime', title: null, date: '01-01', yearly: true })
 		).toThrow(AccessError);
 		expect(() => deleteEvent(tom.id, ev)).toThrow(AccessError);
 		// surprise protection: Mama sees neither her birthday nor Christmas for herself
-		expect(listEvents(mama.id, id)).toHaveLength(0);
+		expect(listEvents(mama.id, { personId: id })).toHaveLength(0);
 		expect(upcoming(mama.id, 60, DEC1)).toHaveLength(0);
 		expect(upcoming(tom.id, 60, DEC1).map((u) => [u.label, u.days])).toEqual([
 			['🎂 Geburtstag', 9],
 			['🎄 Weihnachten', 23]
 		]);
 		deleteEvent(jana.id, ev);
-		expect(listEvents(jana.id, id)).toHaveLength(0);
+		expect(listEvents(jana.id, { personId: id })).toHaveLength(0);
 	});
 });
 
@@ -112,7 +122,8 @@ describe('reminders', () => {
 	it('push once per occurrence within the lead time, from 9 in the morning', async () => {
 		const jana = user('Jana');
 		const id = createPerson(jana.id, personInput('Mama', { birthday: '1962-12-05' }));
-		createEvent(jana.id, id, { occasion: 'christmas', title: null, date: '12-24', yearly: true });
+		const xmas = entry(jana.id, id, 'christmas', '12-24');
+		createIdea(jana.id, xmas, ideaInput('Schal'));
 		saveSubscription(jana.id, sub('jana-phone'));
 		const { sent, send } = recorder();
 
@@ -129,6 +140,8 @@ describe('reminders', () => {
 		expect(dueReminders(jana.id, DEC1).map((u) => u.label)).toEqual(['🎄 Weihnachten']);
 		expect(await runReminders(DEC1, send)).toBe(1);
 		expect(sent).toHaveLength(2);
+		// the entry's own ideas, and it opens the entry
+		expect(sent[1].payload).toMatchObject({ body: '1 Idee', url: `/a/${xmas}` });
 	});
 
 	it('never reaches the linked person and drops expired devices', async () => {

@@ -3,9 +3,10 @@
 	import { formatPrice } from '#lib/catalog.ts';
 	import Mascot from '#lib/components/Mascot.svelte';
 	import PersonAvatar from '#lib/components/PersonAvatar.svelte';
-	import { Link } from '@lucide/svelte';
+	import { Link, Plus } from '@lucide/svelte';
 
 	let { data }: PageProps = $props();
+	const q = $derived(data.query ? `?${data.query}` : '');
 	const site = $derived(
 		data.prefill?.url ? new URL(data.prefill.url).hostname.replace(/^www\./, '') : null
 	);
@@ -48,29 +49,33 @@
 			<button class="btn-soft"><Link size={16} /> Übernehmen</button>
 		</form>
 	{/if}
-	<h2 class="mb-4 text-2xl font-black">Für wen ist die Idee?</h2>
-	{#if data.persons.length}
-		<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-			{#each data.persons as p (p.id)}
-				<a
-					href="/p/{p.id}/new{data.query ? `?${data.query}` : ''}"
-					class="flex items-center gap-3 card p-3 transition hover:-translate-y-0.5 hover:ring-dex-300"
-				>
-					<PersonAvatar person={p} class="h-12 w-12 text-3xl" />
-					<span class="min-w-0">
-						<span class="block truncate font-black">{p.name}</span>
-						<span class="text-xs text-ink-400">{p.openCount} offene Ideen</span>
-					</span>
-				</a>
-			{/each}
-		</div>
-	{:else}
-		<div class="flex flex-col items-center gap-3 py-8 text-center">
-			<Mascot mood="sleepy" size={96} />
-			<p class="text-ink-500">
-				Noch keine Personen im Dex.
-				<a href="/p/new" class="font-bold text-dex-600">Erste Person eintragen</a>
-			</p>
-		</div>
-	{/if}
+	<h2 class="mb-4 text-2xl font-black">Für wen und welchen Anlass?</h2>
+	<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+		{#each data.events as e (e.id)}
+			<a
+				href="/a/{e.id}/new{q}"
+				class="flex items-center gap-3 card p-3 transition hover:-translate-y-0.5 hover:ring-dex-300"
+			>
+				<PersonAvatar
+					person={{ name: e.personName, emoji: e.emoji, photo: e.photo }}
+					class="h-12 w-12 text-3xl"
+				/>
+				<span class="min-w-0">
+					<span class="block truncate font-black">{e.personName} · {e.label}</span>
+					<span class="text-xs text-ink-400">{e.openCount} offene Ideen</span>
+				</span>
+			</a>
+		{/each}
+		<a
+			href="/a/new{q}"
+			class="flex items-center gap-3 rounded-blob border-3 border-dashed border-ink-200 p-3 font-extrabold text-ink-500 transition hover:border-dex-400 hover:bg-dex-50 hover:text-dex-600 dark:border-ink-700 dark:hover:bg-ink-900"
+		>
+			<span
+				class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-dex-500 text-white shadow-pop"
+			>
+				<Plus size={24} strokeWidth={3} aria-hidden="true" />
+			</span>
+			{data.events.length ? 'Neuer Eintrag' : 'Ersten Eintrag erstellen'}
+		</a>
+	</div>
 </div>

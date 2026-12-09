@@ -24,7 +24,8 @@ export function int(fd: FormData, key: string): number | null {
 	return Number(v);
 }
 
-function birthdayFrom(fd: FormData, errors: Errors): string | null {
+/** The birthday fields (bday_day, bday_month, bday_year); "MM-DD", "YYYY-MM-DD" or null. */
+export function birthdayFrom(fd: FormData, errors: Errors): string | null {
 	const day = int(fd, 'bday_day');
 	const month = int(fd, 'bday_month');
 	const year = int(fd, 'bday_year');
@@ -115,7 +116,6 @@ export function parseIdea(fd: FormData): Parsed<IdeaInput> {
 	const rawPrice = str(fd, 'price', 30);
 	const priceCents = rawPrice ? parsePrice(rawPrice) : null;
 	if (rawPrice && priceCents === null) errors.price = 'Bitte einen Preis wie 49.90 eingeben.';
-	const occasion = str(fd, 'occasion', 30);
 	const category = str(fd, 'category', 30);
 	if (Object.keys(errors).length) return { ok: false, errors };
 	let site: string | null = null;
@@ -129,7 +129,6 @@ export function parseIdea(fd: FormData): Parsed<IdeaInput> {
 			site,
 			image: str(fd, 'image', 80),
 			priceCents,
-			occasion: occasion && occasion in OCCASION ? occasion : null,
 			category: category && category in CATEGORY ? category : 'other',
 			giver: str(fd, 'giver', 60)
 		}
@@ -146,27 +145,55 @@ export function formValues(fd: FormData): Record<string, string | string[]> {
 	return out;
 }
 
-/** An event of a person: occasion, optional name, date from <input type="date">, yearly or once. */
+/**
+ * An occasion of a person: kind, optional name, and an optional date from <input type="date">,
+ * yearly or once. Birthdays have no date here: theirs is on the person.
+ */
 export function parseEvent(fd: FormData, today = new Date()): Parsed<EventInput> {
 	const errors: Errors = {};
-	const occasion = str(fd, 'occasion', 30) ?? 'anytime';
+	const raw = str(fd, 'occasion', 30);
+	const occasion = raw && raw in OCCASION ? raw : 'anytime';
 	const title = str(fd, 'title', 60);
-	const raw = str(fd, 'date', 10);
+	if (occasion === 'birthday') {
+		return { ok: true, data: { occasion, title, date: null, yearly: true } };
+	}
 	const yearly = fd.get('yearly') === 'on';
-	const m = raw ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw) : null;
+	const value = str(fd, 'date', 10);
+	if (!value) return { ok: true, data: { occasion, title, date: null, yearly } };
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
 	const check = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
 	if (!m || !check || check.getUTCDate() !== Number(m[3])) {
-		errors.date = 'Bitte ein Datum wählen.';
+		errors.date = 'Dieses Datum gibt es nicht.';
 		return { ok: false, errors };
 	}
 	// Yearly dates keep only month and day (the year in the picker is just where it started).
-	const date = yearly ? `${m[2]}-${m[3]}` : raw!;
-	if (!yearly && raw! < todayIso(today)) {
+	const date = yearly ? `${m[2]}-${m[3]}` : value;
+	if (!yearly && value < todayIso(today)) {
 		errors.date = 'Das Datum liegt in der Vergangenheit.';
 		return { ok: false, errors };
 	}
-	return {
-		ok: true,
-		data: { occasion: occasion in OCCASION ? occasion : 'anytime', title, date, yearly }
-	};
+	return { ok: true, data: { occasion, title, date, yearly } };
+}
+
+export interface EventFormData {
+	/** a saved person, or "new" with newName */
+	person: number | 'new';
+	newName: string | null;
+	/** birthday entries: the birthday for the person's profile, if typed in */
+	birthday: string | null;
+	event: EventInput;
+}
+
+/** The form of a dex entry: person (saved or new) plus occasion. */
+export function parseEventForm(fd: FormData, today = new Date()): Parsed<EventFormData> {
+	const errors: Errors = {};
+	const person = str(fd, 'person', 20) === 'new' ? 'new' : int(fd, 'person');
+	if (person === null) errors.person = 'Bitte eine Person wählen.';
+	const newName = person === 'new' ? str(fd, 'new_name', 60) : null;
+	if (person === 'new' && !newName) errors.new_name = 'Wie heisst die Person?';
+	const event = parseEvent(fd, today);
+	if (!event.ok) Object.assign(errors, event.errors);
+	const birthday = event.ok && event.data.occasion === 'birthday' ? birthdayFrom(fd, errors) : null;
+	if (Object.keys(errors).length || !event.ok) return { ok: false, errors };
+	return { ok: true, data: { person: person!, newName, birthday, event: event.data } };
 }

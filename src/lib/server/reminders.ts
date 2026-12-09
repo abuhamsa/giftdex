@@ -20,17 +20,18 @@ export function setRemindDays(uid: number, days: number): void {
 	sqlite().prepare('UPDATE users SET remind_days = ? WHERE id = ?').run(days, uid);
 }
 
-function ideaCounts(personId: number) {
+/** Ideas of the entry (a birthday without entry has none yet). */
+function ideaCounts(eventId: number | null) {
 	return sqlite()
 		.prepare(
 			`SELECT SUM(status = 'idea') AS idea, SUM(status = 'reserved') AS reserved,
-			   SUM(status = 'bought') AS bought FROM ideas WHERE person_id = ?`
+			   SUM(status = 'bought') AS bought FROM ideas WHERE event_id = ?`
 		)
-		.get(personId) as { idea: number | null; reserved: number | null; bought: number | null };
+		.get(eventId) as { idea: number | null; reserved: number | null; bought: number | null };
 }
 
 export function reminderPayload(u: Upcoming): PushPayload {
-	const c = ideaCounts(u.personId);
+	const c = ideaCounts(u.eventId);
 	const parts = [
 		c.idea && `${c.idea} ${c.idea === 1 ? 'Idee' : 'Ideen'}`,
 		c.reserved && `${c.reserved} reserviert`,
@@ -40,7 +41,7 @@ export function reminderPayload(u: Upcoming): PushPayload {
 	return {
 		title: `${what} · ${u.personName} ${countdownLabel(u.days)}`,
 		body: parts.length ? parts.join(', ') : 'Noch keine Idee: Zeit zum Sammeln!',
-		url: `/p/${u.personId}`,
+		url: u.eventId ? `/a/${u.eventId}` : `/p/${u.personId}`,
 		tag: `${u.ref}:${u.due}`
 	};
 }

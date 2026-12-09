@@ -1,5 +1,5 @@
 // Values handed over by the bookmarklet or the phone's share menu (query string of /add and
-// /p/<id>/new). Only used to pre-fill the form; nothing is saved without the user.
+// /a/<id>/new). Only used to pre-fill the form; nothing is saved without the user.
 import { parsePrice } from '../price';
 import { normalizeLink } from './links/tracking';
 
