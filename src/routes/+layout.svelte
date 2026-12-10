@@ -1,10 +1,17 @@
 <script lang="ts">
 	import type { LayoutProps } from './$types';
 	import './layout.css';
-	import { navigating, page } from '$app/state';
+	import { beforeNavigate } from '$app/navigation';
+	import { navigating, page, updated } from '$app/state';
 	import { BookOpen, Plus, Search, Settings, Sparkles } from '@lucide/svelte';
 
 	let { data, children }: LayoutProps = $props();
+
+	// After a deploy an open tab (above all the installed app) still runs the old code against the
+	// new server. Once SvelteKit has seen the new version, the next navigation loads the page fully.
+	beforeNavigate(({ willUnload, to }) => {
+		if (updated.current && !willUnload && to?.url) location.href = to.url.href;
+	});
 	const busy = $derived(!!navigating.to);
 	let q = $state(page.url.pathname === '/search' ? (page.url.searchParams.get('q') ?? '') : '');
 	const nav = [
